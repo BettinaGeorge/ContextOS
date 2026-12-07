@@ -16,6 +16,9 @@ from src.services.relationship_svc import RelationshipService
 # Vercel Hobby caps a function at 300s; leave headroom for the response and
 # for one in-flight Voyage request finishing past the step's deadline.
 WORK_STEP_SECONDS = 200
+# A fetch can't outlive Vercel's 300s cap, so a job still unfetched after this
+# long was claimed by a function that died; 60s of slack avoids requeueing one
+# that is just committing.
 STALE_FETCH_AFTER = timedelta(seconds=360)
 MAX_FETCH_ATTEMPTS = 3
 
