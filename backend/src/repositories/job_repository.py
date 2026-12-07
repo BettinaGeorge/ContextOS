@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.job import Job, JobStatus, JobType
@@ -54,6 +54,47 @@ class JobRepository:
         job.status = JobStatus.failed
         job.error_message = error_message
         job.completed_at = datetime.now(UTC)
+        await self._session.commit()
+        await self._session.refresh(job)
+        return job
+
+    async def get_active(self, workspace_id: uuid.UUID) -> Job | None:
+        result = await self._session.execute(
+            select(Job)
+            .where(
+                Job.workspace_id == workspace_id,
+                Job.status.in_([JobStatus.queued, JobStatus.running]),
+            )
+            .order_by(Job.created_at)
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
+
+    async def claim(self, job: Job) -> bool:
+        """Atomic queued -> running, so two overlapping work requests can't
+        both run the fetch step for the same job."""
+        result = await self._session.execute(
+            update(Job)
+            .where(
+                Job.id == job.id,
+                Job.workspace_id == job.workspace_id,
+                Job.status == JobStatus.queued,
+            )
+            .values(
+                status=JobStatus.running,
+                attempts=Job.attempts + 1,
+                started_at=datetime.now(UTC),
+            )
+            .returning(Job.id)
+        )
+        claimed = result.scalar_one_or_none() is not None
+        await self._session.commit()
+        await self._session.refresh(job)
+        return claimed
+
+    async def requeue(self, job: Job) -> Job:
+        job.status = JobStatus.queued
+        job.started_at = None
         await self._session.commit()
         await self._session.refresh(job)
         return job

@@ -1,12 +1,14 @@
 import asyncio
+import time
 import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from voyageai.error import RateLimitError
 
 from src.connectors.base import NormalizedArtifact
 from src.connectors.github_connector import GitHubConnector
 from src.connectors.notion_connector import NotionConnector
-from src.llm.voyage_client import VoyageClient
+from src.llm.voyage_client import MIN_SECONDS_BETWEEN_REQUESTS, VoyageClient
 from src.models.artifact import Artifact, SourceSystem
 from src.models.connector import Connector
 from src.repositories.artifact_repository import ArtifactRepository
@@ -42,6 +44,42 @@ class ConnectorService:
                 row.embedding = embedding
             await self._artifacts.create_many(rows)
         return len(rows)
+
+    async def fetch_unembedded(self, workspace_id: uuid.UUID, connector: Connector) -> int:
+        """First half of step-wise ingestion (ADR-005): stages artifact rows
+        with no embedding yet. Doesn't commit — the caller commits these rows
+        together with the job's fetched_at marker."""
+        raw_token = await self._connectors.decrypt_for_use(connector)
+        normalized = await self._fetch_normalized(connector, raw_token)
+        rows = self._to_artifact_rows(workspace_id, connector.source_system, normalized)
+        self._session.add_all(rows)
+        return len(rows)
+
+    async def embed_pending(
+        self, workspace_id: uuid.UUID, source_system: SourceSystem, deadline: float
+    ) -> int:
+        """Second half of step-wise ingestion: embeds stored-but-unembedded
+        artifacts one paced request at a time until `deadline` (a
+        time.monotonic() value). Returns how many are still unembedded.
+
+        Sleeps before every request, including the first: the previous step
+        may have just made one, and Voyage's free-tier RPM budget is rolling."""
+        request_allowance = 30
+        while time.monotonic() + MIN_SECONDS_BETWEEN_REQUESTS + request_allowance < deadline:
+            pending = await self._artifacts.list_unembedded(workspace_id, source_system, limit=200)
+            if not pending:
+                return 0
+            texts = [a.content for a in pending]
+            size = await asyncio.to_thread(self._voyage.leading_batch_size, texts)
+            await asyncio.sleep(MIN_SECONDS_BETWEEN_REQUESTS)
+            try:
+                embeddings = await asyncio.to_thread(self._voyage.embed_batch_once, texts[:size])
+            except RateLimitError:
+                break
+            for artifact, embedding in zip(pending[:size], embeddings, strict=True):
+                artifact.embedding = embedding
+            await self._session.commit()
+        return await self._artifacts.count_unembedded(workspace_id, source_system)
 
     async def _fetch_normalized(
         self, connector: Connector, raw_token: str

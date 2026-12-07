@@ -59,7 +59,7 @@ This is intentionally narrower than the handoff's original MVP section. Anything
 - Formal evaluation harness (do a manual spot-check pass against a small hand-written question set instead — see §7)
 - Jira or any other connector
 - Prompt-injection test suite (basic content sanitization only — see §8)
-- Deployment beyond local/dev
+- Deployment beyond local/dev — superseded: deployed to Vercel Hobby at $0 (ADR-005)
 
 ## 5. First workflow: "Trace a spec/doc to code"
 

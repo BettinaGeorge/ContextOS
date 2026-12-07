@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -10,6 +11,12 @@ from src.core.job_worker import start_job_worker
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Vercel sets VERCEL=1. Its functions freeze between requests, so a
+    # polling loop can't run there; POST /ingest/work drives jobs instead
+    # (ADR-005). Locally the in-process worker still runs as before.
+    if os.environ.get("VERCEL"):
+        yield
+        return
     worker_task = start_job_worker()
     yield
     worker_task.cancel()

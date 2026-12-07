@@ -46,4 +46,8 @@ class Job(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set in the same commit as the fetched (not yet embedded) artifacts, so
+    # step-wise ingestion (ADR-005) can tell "fetch finished" from "a fetch
+    # step died mid-way and left nothing behind".
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

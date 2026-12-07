@@ -29,8 +29,7 @@ Do not build, even if it seems easy or "while I'm in there":
 - Incremental sync / webhooks
 - Team invites or multi-user collaboration UI
 - A formal eval harness (manual spot-checks only, for now)
-- A background job queue
-- Real (non-local) deployment
+- A background job queue (ingestion runs as request-driven steps on Vercel — ADR-005)
 
 Full non-goals list: `docs/prd.md` §9.
 

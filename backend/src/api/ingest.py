@@ -27,6 +27,25 @@ async def _get_owned_workspace(db: AsyncSession, user: CurrentUser):
     return workspace
 
 
+class IngestWorkResponse(BaseModel):
+    job_id: str | None
+    status: str
+    remaining_to_embed: int | None = None
+
+
+# Declared before POST /{connector_id} so "work" isn't parsed as a connector id.
+@router.post("/work", response_model=IngestWorkResponse)
+async def work_ingest(
+    user: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> IngestWorkResponse:
+    workspace = await _get_owned_workspace(db, user)
+    job, remaining = await IngestionService(db).work(workspace.id)
+    if job is None:
+        return IngestWorkResponse(job_id=None, status="idle")
+    return IngestWorkResponse(job_id=str(job.id), status=job.status, remaining_to_embed=remaining)
+
+
 @router.post("/{connector_id}", response_model=IngestJobResponse, status_code=202)
 async def trigger_ingest(
     connector_id: str,

@@ -1,9 +1,9 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models.artifact import Artifact, ArtifactType
+from src.models.artifact import Artifact, ArtifactType, SourceSystem
 
 
 class ArtifactRepository:
@@ -25,6 +25,33 @@ class ArtifactRepository:
         for a in artifacts:
             await self._session.refresh(a)
         return artifacts
+
+    async def list_unembedded(
+        self, workspace_id: uuid.UUID, source_system: SourceSystem, limit: int
+    ) -> list[Artifact]:
+        result = await self._session.execute(
+            select(Artifact)
+            .where(
+                Artifact.workspace_id == workspace_id,
+                Artifact.source_system == source_system,
+                Artifact.embedding.is_(None),
+            )
+            .order_by(Artifact.id)
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def count_unembedded(self, workspace_id: uuid.UUID, source_system: SourceSystem) -> int:
+        result = await self._session.execute(
+            select(func.count())
+            .select_from(Artifact)
+            .where(
+                Artifact.workspace_id == workspace_id,
+                Artifact.source_system == source_system,
+                Artifact.embedding.is_(None),
+            )
+        )
+        return result.scalar_one()
 
     async def get_by_id(self, workspace_id: uuid.UUID, artifact_id: uuid.UUID) -> Artifact | None:
         result = await self._session.execute(

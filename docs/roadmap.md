@@ -29,7 +29,7 @@ Scope defined in `docs/prd.md` §4. Target: Friday, 2026-07-24.
 - Improve code chunking (move from naive to function/class-boundary if not done in Phase 1)
 - Expand the deterministic-relationship convention if manual testing in Phase 1 revealed gaps
 - Basic ingestion error handling and retry behavior
-- Real deployment (not local-only) — Railway/Render/Fly per ADR-001, managed Postgres
+- Real deployment (not local-only) — done early: frontend + backend on Vercel Hobby, Supabase Postgres (ADR-005)
 
 ## Phase 3 — Reliability pass
 
