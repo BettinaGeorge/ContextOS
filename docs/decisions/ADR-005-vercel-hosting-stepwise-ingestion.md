@@ -10,7 +10,7 @@ Vercel Hobby is free with no card, and Vercel Services deploy the Next.js fronte
 
 ## Decision
 
-- **Hosting:** one Vercel project with two services (`vercel.json`): `frontend` at `/`, `backend` at `/api/*`. A `request.path` transform strips `/api` so FastAPI's routes are unchanged. The browser calls the backend same-origin (`NEXT_PUBLIC_API_BASE_URL=/api`), so no CORS and no service bindings are needed: there are no server-to-server calls.
+- **Hosting:** one Vercel project with two services (`vercel.json`): `frontend` at `/`, `backend` at `/api/*`. Vercel forwards the original `/api/...` path, so a small middleware in `src/main.py` strips the prefix and FastAPI's routes stay unchanged (a `request.path` transform in `vercel.json` was tried first and did not apply on the live deployment). The browser calls the backend same-origin (`NEXT_PUBLIC_API_BASE_URL=/api`), so no CORS and no service bindings are needed: there are no server-to-server calls.
 - **Ingestion:** a new `POST /ingest/work` advances the workspace's active job by one time-boxed step (≤200s): first a *fetch* step that stores artifacts without embeddings and sets `jobs.fetched_at` in the same commit, then *embed* steps that embed stored artifacts in paced batches until none remain, then relationship extraction and completion. The Ingestion page calls it in a loop, one call in flight, while any connector is ingesting.
 - **Local dev:** unchanged. The in-process worker still runs everywhere except Vercel (`VERCEL=1` is set automatically there).
 
