@@ -1,14 +1,16 @@
 import asyncio
 import hashlib
+import time
 import uuid
 from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from voyageai.error import RateLimitError
 
 from src.connectors.base import NormalizedArtifact
 from src.connectors.github_connector import GitHubConnector
 from src.connectors.notion_connector import NotionConnector
-from src.llm.voyage_client import VoyageClient
+from src.llm.voyage_client import MIN_SECONDS_BETWEEN_REQUESTS, VoyageClient
 from src.models.artifact import Artifact, ArtifactType, SourceSystem
 from src.models.connector import Connector
 from src.repositories.artifact_repository import ArtifactRepository, ExistingPiece
@@ -73,9 +75,7 @@ class ConnectorService:
         source_system: SourceSystem,
         normalized: list[NormalizedArtifact],
     ) -> int:
-        rows = self._to_artifact_rows(workspace_id, source_system, normalized)
-        existing = await self._artifacts.existing_pieces(workspace_id, source_system)
-        plan = partition_rows(rows, existing)
+        rows, plan = await self._plan(workspace_id, source_system, normalized)
         to_write = plan.new + plan.content_changed
         if to_write:
             # embed_documents blocks for real (network calls plus rate-limit
@@ -87,23 +87,79 @@ class ConnectorService:
             )
             for row, embedding in zip(to_write, embeddings, strict=True):
                 row.embedding = embedding
-        source_file_ids = [
-            n.source_artifact_id for n in normalized if n.artifact_type == "source_file"
-        ]
         try:
-            await self._artifacts.upsert_content(to_write)
-            await self._artifacts.update_metadata(workspace_id, plan.metadata_changed)
-            await self._artifacts.delete_stale_source_file_pieces(
-                workspace_id,
-                source_system,
-                file_ids=source_file_ids,
-                current_piece_ids={r.source_artifact_id for r in rows},
-            )
+            await self._write(workspace_id, source_system, normalized, rows, plan)
             await self._session.commit()
         except Exception:
             await self._session.rollback()
             raise
         return len(rows)
+
+    async def _plan(
+        self,
+        workspace_id: uuid.UUID,
+        source_system: SourceSystem,
+        normalized: list[NormalizedArtifact],
+    ) -> tuple[list[Artifact], Partition]:
+        rows = self._to_artifact_rows(workspace_id, source_system, normalized)
+        existing = await self._artifacts.existing_pieces(workspace_id, source_system)
+        return rows, partition_rows(rows, existing)
+
+    async def _write(
+        self,
+        workspace_id: uuid.UUID,
+        source_system: SourceSystem,
+        normalized: list[NormalizedArtifact],
+        rows: list[Artifact],
+        plan: Partition,
+    ) -> None:
+        """Upserts new and changed pieces, refreshes metadata of unchanged ones and drops
+        pieces a file no longer produces. Does not commit."""
+        await self._artifacts.upsert_content(plan.new + plan.content_changed)
+        await self._artifacts.update_metadata(workspace_id, plan.metadata_changed)
+        await self._artifacts.delete_stale_source_file_pieces(
+            workspace_id,
+            source_system,
+            file_ids=[n.source_artifact_id for n in normalized if n.artifact_type == "source_file"],
+            current_piece_ids={r.source_artifact_id for r in rows},
+        )
+
+    async def fetch_unembedded(self, workspace_id: uuid.UUID, connector: Connector) -> int:
+        """First half of step-wise ingestion (ADR-009): stages artifact rows
+        idempotently, leaving new or changed ones without an embedding for
+        embed_pending. Doesn't commit — the caller commits these rows together
+        with the job's fetched_at marker."""
+        raw_token = await self._connectors.decrypt_for_use(connector)
+        normalized = await self._fetch_normalized(connector, raw_token)
+        rows, plan = await self._plan(workspace_id, connector.source_system, normalized)
+        await self._write(workspace_id, connector.source_system, normalized, rows, plan)
+        return len(rows)
+
+    async def embed_pending(
+        self, workspace_id: uuid.UUID, source_system: SourceSystem, deadline: float
+    ) -> int:
+        """Second half of step-wise ingestion: embeds stored-but-unembedded
+        artifacts one paced request at a time until `deadline` (a
+        time.monotonic() value). Returns how many are still unembedded.
+
+        Sleeps before every request, including the first: the previous step
+        may have just made one, and Voyage's free-tier RPM budget is rolling."""
+        request_allowance = 30
+        while time.monotonic() + MIN_SECONDS_BETWEEN_REQUESTS + request_allowance < deadline:
+            pending = await self._artifacts.list_unembedded(workspace_id, source_system, limit=200)
+            if not pending:
+                return 0
+            texts = [a.content for a in pending]
+            size = await asyncio.to_thread(self._voyage.leading_batch_size, texts)
+            await asyncio.sleep(MIN_SECONDS_BETWEEN_REQUESTS)
+            try:
+                embeddings = await asyncio.to_thread(self._voyage.embed_batch_once, texts[:size])
+            except RateLimitError:
+                break
+            for artifact, embedding in zip(pending[:size], embeddings, strict=True):
+                artifact.embedding = embedding
+            await self._session.commit()
+        return await self._artifacts.count_unembedded(workspace_id, source_system)
 
     async def _fetch_normalized(
         self, connector: Connector, raw_token: str

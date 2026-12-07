@@ -132,6 +132,17 @@ export function getIngestStatus(token: string, jobId: string): Promise<IngestJob
   return request<IngestJobResponse>(`/ingest/${jobId}/status`, { token });
 }
 
+// --- POST /ingest/work ---
+export interface IngestWorkResponse {
+  job_id: string | null;
+  status: "idle" | "queued" | "running" | "complete" | "failed";
+  remaining_to_embed: number | null;
+}
+
+export function workIngest(token: string): Promise<IngestWorkResponse> {
+  return request<IngestWorkResponse>("/ingest/work", { method: "POST", token });
+}
+
 // --- POST /ask ---
 export type CitationOrigin = "explicit" | "metadata-derived" | "inferred";
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/lib/useSession";
-import { ApiError, listConnectors, type ConnectorStatusResponse } from "@/lib/api";
+import { ApiError, listConnectors, workIngest, type ConnectorStatusResponse } from "@/lib/api";
 import { AppShell, Loading, SourceBadge, STATUS_STYLE, StatusChip } from "@/components/ctx/shell";
 
 const POLL_INTERVAL_MS = 3000;
@@ -37,6 +37,7 @@ export default function StatusPage() {
   const [connectors, setConnectors] = useState<ConnectorStatusResponse[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -64,9 +65,34 @@ export default function StatusPage() {
     };
   }, [token]);
 
+  const anyIngesting = connectors?.some((c) => c.status === "ingesting") ?? false;
+
+  // Ingestion advances only while this page asks it to (ADR-009): each call
+  // runs one time-boxed step on the server. One call in flight at a time.
+  useEffect(() => {
+    if (!token || !anyIngesting) return;
+    let cancelled = false;
+    (async () => {
+      while (!cancelled) {
+        try {
+          const step = await workIngest(token);
+          if (cancelled) return;
+          setRemaining(step.remaining_to_embed);
+          setConnectors(await listConnectors(token));
+          if (step.status === "idle" || step.status === "complete" || step.status === "failed") return;
+        } catch (err) {
+          if (!cancelled) setError(err instanceof ApiError ? err.message : "Ingestion step failed");
+          return;
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, anyIngesting]);
+
   if (loading) return <Loading />;
 
-  const anyIngesting = connectors?.some((c) => c.status === "ingesting");
 
   return (
     <AppShell
@@ -107,6 +133,16 @@ export default function StatusPage() {
           ))}
         </div>
       </section>
+
+      {anyIngesting && (
+        <p className="ctx-glass rounded-2xl px-5 py-3 text-sm" role="status">
+          <span className="ctx-pulse font-semibold" style={{ color: "var(--ctx-violet)" }}>Ingesting</span>
+          <span className="ctx-muted">
+            {" "}— keep this page open while it runs.
+            {remaining !== null && ` ${remaining} piece${remaining === 1 ? "" : "s"} left to embed.`}
+          </span>
+        </p>
+      )}
 
       <section className="ctx-glass rounded-[28px] px-6 py-2">
         {error && (

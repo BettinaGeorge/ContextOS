@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient, Session } from "@supabase/supabase-js";
-import { createSupabaseClient } from "@/lib/supabase";
+import { createSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
 export function useSession() {
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(isSupabaseConfigured);
   // Created lazily inside useEffect, not during render, so this never runs
   // during Next.js's build-time static prerendering — only in the browser,
   // after mount. Calling createSupabaseClient() directly in the render body
@@ -16,6 +16,10 @@ export function useSession() {
   const supabaseRef = useRef<SupabaseClient | null>(null);
 
   useEffect(() => {
+    // @supabase/ssr throws on missing credentials, which would crash the
+    // whole page; without them, show the signed-out screen and its
+    // "not configured" notice instead.
+    if (!isSupabaseConfigured) return;
     const supabase = createSupabaseClient();
     supabaseRef.current = supabase;
 

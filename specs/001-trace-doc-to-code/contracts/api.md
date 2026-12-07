@@ -52,6 +52,10 @@ Added post-hoc for T056 (US3) — not in the original contract, but needed once 
 ```
 Satisfies FR-014 / User Story 3.
 
+## `POST /ingest/work`
+
+Advances the caller's workspace's active ingestion job by one time-boxed step (ADR-009). Call repeatedly, one request at a time, while a connector is `ingesting`. **200**: `{ "job_id": "string" | null, "status": "idle" | "queued" | "running" | "complete" | "failed", "remaining_to_embed": int | null }` — `remaining_to_embed` is `null` until the fetch step has finished. **404** `workspace_not_found`.
+
 ## `POST /ingest/{connector_id}`
 
 Enqueues a full ingestion job (data-model.md Job entity). **202**: `{ "job_id": "string", "status": "queued" }`
