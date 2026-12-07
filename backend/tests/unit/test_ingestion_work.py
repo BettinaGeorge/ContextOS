@@ -9,6 +9,7 @@ import pytest
 from voyageai.error import RateLimitError
 
 from src.connectors.base import ConnectorAuthError, NormalizedArtifact
+from src.core.db import async_session_factory
 from src.models.artifact import EMBEDDING_DIM
 from src.models.connector import ConnectorStatus, SourceSystem
 from src.models.job import JobStatus, JobType
@@ -188,3 +189,20 @@ async def test_work_endpoint_drives_ingestion(client, make_jwt, db_session, fake
         "status": "complete",
         "remaining_to_embed": 0,
     }
+
+
+@pytest.mark.asyncio
+async def test_two_overlapping_requests_fetch_only_once(db_session, fakes):
+    workspace, _, job = await _setup(db_session, f"work-race-{uuid.uuid4()}")
+
+    async with async_session_factory() as first, async_session_factory() as second:
+        first_job = await JobRepository(first).get_active(workspace.id)
+        second_job = await JobRepository(second).get_active(workspace.id)
+        assert first_job.status == second_job.status == JobStatus.queued
+
+        first_won = await JobRepository(first).claim(first_job)
+        second_won = await JobRepository(second).claim(second_job)
+
+    assert (first_won, second_won) == (True, False)
+    await db_session.refresh(job)
+    assert job.attempts == 1
