@@ -9,7 +9,7 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-serif);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -128,3 +128,46 @@
     @apply font-sans;
   }
 }
+/* ---------- ContextOS iridescent glass layer ---------- */
+:root {
+  --ctx-bg: #f2f1f6; --ctx-glass: rgba(255,255,255,.6); --ctx-border: rgba(255,255,255,.95);
+  --ctx-text: #15142a; --ctx-muted: #55536b; --ctx-line: rgba(21,20,42,.08);
+  --ctx-chip: rgba(21,20,42,.05); --ctx-field: rgba(255,255,255,.78); --ctx-active: rgba(255,255,255,.95);
+  --ctx-orb: .45; --ctx-ok: #137a4a; --ctx-ok-bg: rgba(19,122,74,.1);
+  --ctx-violet: #6b2fc0; --ctx-amber: #8a5d00; --ctx-coral: #b8312d; --ctx-indigo-text: #3d3fd8;
+  --ctx-github: #3d3fd8; --ctx-notion: #d45a1f; --ctx-jira: #0b8585;
+}
+.dark {
+  --ctx-bg: #0c0b14; --ctx-glass: rgba(255,255,255,.06); --ctx-border: rgba(255,255,255,.12);
+  --ctx-text: #f3f2fa; --ctx-muted: #aaa8c2; --ctx-line: rgba(255,255,255,.08);
+  --ctx-chip: rgba(255,255,255,.07); --ctx-field: rgba(255,255,255,.05); --ctx-active: rgba(255,255,255,.12);
+  --ctx-orb: .55; --ctx-ok: #4fd69a; --ctx-ok-bg: rgba(79,214,154,.14);
+  --ctx-violet: #c3a2f7; --ctx-amber: #f2b640; --ctx-coral: #ff8a85; --ctx-indigo-text: #9ea1ff;
+}
+body { background: var(--ctx-bg); color: var(--ctx-text); -webkit-font-smoothing: antialiased; }
+.ctx-serif { font-family: var(--font-serif), Georgia, serif; font-weight: 400; letter-spacing: -0.015em; }
+.ctx-mono { font-family: var(--font-geist-mono), ui-monospace, monospace; }
+.ctx-label { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .14em; color: var(--ctx-muted); }
+.ctx-glass { background: var(--ctx-glass); border: 1px solid var(--ctx-border); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
+.ctx-field { background: var(--ctx-field); border: 1px solid var(--ctx-border); color: var(--ctx-text); }
+.ctx-muted { color: var(--ctx-muted); }
+.ctx-orb { position: absolute; border-radius: 9999px; filter: blur(70px); pointer-events: none; opacity: var(--ctx-orb); animation: ctx-drift 18s ease-in-out infinite alternate; }
+.ctx-orb:nth-child(2) { animation-duration: 23s; animation-direction: alternate-reverse; }
+.ctx-orb:nth-child(3) { animation-duration: 29s; }
+.ctx-iri { background: conic-gradient(from 200deg, #3d3fd8, #8a4fe0, #e8682e, #13b5b0, #3d3fd8); animation: ctx-iri 9s ease-in-out infinite alternate; }
+.ctx-cta { color: #fff; background: linear-gradient(120deg, #3d3fd8, #8a4fe0 55%, #e8682e); }
+.ctx-rise { animation: ctx-rise .9s cubic-bezier(.2,.7,.2,1) both; }
+.ctx-word { display: inline-block; animation: ctx-rise .9s cubic-bezier(.2,.7,.2,1) both; }
+.ctx-stagger > * { animation: ctx-rise .9s cubic-bezier(.2,.7,.2,1) both; }
+.ctx-stagger > *:nth-child(2) { animation-delay: .08s; } .ctx-stagger > *:nth-child(3) { animation-delay: .16s; }
+.ctx-stagger > *:nth-child(4) { animation-delay: .24s; } .ctx-stagger > *:nth-child(5) { animation-delay: .32s; }
+.ctx-stagger > *:nth-child(6) { animation-delay: .4s; } .ctx-stagger > *:nth-child(7) { animation-delay: .48s; }
+.ctx-fill { background-size: 200% 100%; animation: ctx-fill 2.2s cubic-bezier(.2,.7,.2,1) both, ctx-shim 3s linear infinite; }
+.ctx-pulse { animation: ctx-pulse 1.8s ease-in-out infinite; }
+@keyframes ctx-rise { from { opacity: 0; transform: translateY(16px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes ctx-drift { to { transform: translate(60px, 40px) scale(1.12); } }
+@keyframes ctx-iri { to { filter: hue-rotate(50deg); } }
+@keyframes ctx-fill { from { max-width: 0; } to { max-width: 100%; } }
+@keyframes ctx-shim { to { background-position: -200% 0; } }
+@keyframes ctx-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }

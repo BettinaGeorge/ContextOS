@@ -60,8 +60,8 @@ describe("StatusPage retries", () => {
 
     expect(screen.getByText("Retrying (attempt 2 of 3)")).toBeTruthy();
     const error = screen.getByText("GitHub API is down");
-    expect(error.className).toContain("text-zinc-500");
-    expect(error.className).not.toContain("text-red-600");
+    expect(error.className).toContain("ctx-muted");
+    expect(error.style.color).toBe("");
   });
 
   it("does not claim a retry during the very first attempt", async () => {
@@ -82,7 +82,7 @@ describe("StatusPage retries", () => {
 
     expect(screen.getByText("Failed after 3 of 3 attempts")).toBeTruthy();
     const error = screen.getByText("GitHub API is down");
-    expect(error.className).toContain("text-red-600");
+    expect(error.style.color).toBe("var(--ctx-coral)");
     expect(screen.queryByText(/Retrying/)).toBeNull();
   });
 
