@@ -42,6 +42,28 @@ function StatusChip({ status }: { status: CoverageStatus }) {
   );
 }
 
+const DRIFT_LABEL: Record<string, string> = {
+  code_changed: "Code changed since verified",
+  spec_changed: "Spec changed since verified",
+  removed_from_spec: "Removed from spec",
+  code_unknown: "Drift not tracked for this run",
+};
+
+function DriftLine({ drift }: { drift: NonNullable<CoverageRequirement["drift"]> }) {
+  const color = drift.kind === "code_unknown" ? "var(--ctx-muted)" : "var(--ctx-amber)";
+  return (
+    <div className="flex flex-col gap-1 rounded-[12px] px-3 py-2 text-[13px]" style={{ color, border: `1px dashed ${color}` }}>
+      <span className="font-semibold">⚠ {DRIFT_LABEL[drift.kind] ?? drift.kind}</span>
+      <span>{drift.detail}</span>
+      {drift.changed.map((c) => (
+        <a key={c.artifact_id} href={c.source_url} target="_blank" rel="noopener noreferrer" className="ctx-mono break-all hover:underline">
+          {c.title}{c.removed ? " (removed)" : ""}
+        </a>
+      ))}
+    </div>
+  );
+}
+
 function RequirementRow({ req }: { req: CoverageRequirement }) {
   return (
     <li data-testid={`req-${req.key}`} className="ctx-field flex flex-col gap-2.5 rounded-[18px] p-4">
@@ -51,6 +73,7 @@ function RequirementRow({ req }: { req: CoverageRequirement }) {
         <span className="ml-auto"><StatusChip status={req.status} /></span>
       </div>
       <p className="text-[15px] leading-snug">{req.text}</p>
+      {req.drift && <DriftLine drift={req.drift} />}
       {req.reason && <p className="ctx-muted text-sm leading-relaxed">{req.reason}</p>}
       {req.evidence.length > 0 && (
         <ul className="flex flex-col gap-1.5">
@@ -189,6 +212,13 @@ export default function CoveragePage() {
               <span key={k} style={{ color: STATUS[k].color }}>· {STATUS[k].label}: {run.counts[k]}</span>
             ))}
           </div>
+          {(run.drifted > 0 || run.new_in_spec.length > 0) && (
+            <p role="status" data-testid="drift-banner" className="text-sm" style={{ color: "var(--ctx-amber)" }}>
+              {run.drifted > 0 && `${run.drifted} requirement${run.drifted === 1 ? "" : "s"} changed since this run. `}
+              {run.new_in_spec.length > 0 && `${run.new_in_spec.length} new in the spec (${run.new_in_spec.map((n) => n.key).join(", ")}). `}
+              Run coverage again to re-check.
+            </p>
+          )}
           {waiting && (
             <p role="status" className="ctx-muted text-sm">The model provider asked us to slow down. Continuing in 20 seconds; nothing is lost.</p>
           )}
