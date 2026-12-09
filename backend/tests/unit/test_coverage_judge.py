@@ -61,3 +61,8 @@ def test_evidence_in_judge_turn_uses_the_escaped_block():
 
 def test_no_evidence_reason_is_honest():
     assert "No implementing evidence" in NO_EVIDENCE_REASON
+
+
+def test_stray_artifact_ids_are_removed_from_the_reason():
+    j = parse_judgment('STATUS: done\nREASON: The doc (artifact_id="a1") says so [cite:a1].', SHOWN)
+    assert j.reason == "The doc says so ."
