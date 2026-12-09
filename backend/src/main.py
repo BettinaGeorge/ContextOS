@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -10,6 +11,12 @@ from src.core.job_worker import start_job_worker
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Vercel sets VERCEL=1. Its functions freeze between requests, so a
+    # polling loop can't run there; POST /ingest/work drives jobs instead
+    # (ADR-009). Locally the in-process worker still runs as before.
+    if os.environ.get("VERCEL"):
+        yield
+        return
     worker_task = start_job_worker()
     yield
     worker_task.cancel()
@@ -17,6 +24,18 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="ContextOS API", lifespan=lifespan)
 register_exception_handlers(app)
+
+
+@app.middleware("http")
+async def strip_vercel_api_prefix(request, call_next):
+    # On Vercel the frontend and backend share one domain and the backend is
+    # reached at /api/* (vercel.json, ADR-009). Vercel forwards the original
+    # path, so drop the prefix here rather than mounting every route twice.
+    path = request.scope["path"]
+    if path == "/api" or path.startswith("/api/"):
+        request.scope["path"] = path[len("/api") :] or "/"
+    return await call_next(request)
+
 
 app.add_middleware(
     CORSMiddleware,

@@ -1,18 +1,48 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import Link from "next/link";
 import { useSession } from "@/lib/useSession";
-import { ApiError, askQuestion, type AskResponse } from "@/lib/api";
+import { ApiError, askQuestion, type AskResponse, type Citation } from "@/lib/api";
+import { AppShell, Loading } from "@/components/ctx/shell";
 
 const ORIGIN_LABEL: Record<string, string> = {
   explicit: "Explicit link",
   "metadata-derived": "Metadata-derived",
   inferred: "Inferred (semantic match)",
 };
+
+// Color = how ContextOS knows it: solid indigo (explicit), violet (metadata), dashed amber (inferred).
+const ORIGIN_STYLE: Record<string, React.CSSProperties> = {
+  explicit: { color: "var(--ctx-indigo-text)", border: "1px solid currentColor" },
+  "metadata-derived": { color: "var(--ctx-violet)", border: "1px solid currentColor" },
+  inferred: { color: "var(--ctx-amber)", border: "1px dashed currentColor" },
+};
+
+const TYPE_LABEL: Record<Citation["artifact_type"], string> = {
+  source_file: "source file",
+  commit: "commit",
+  pull_request: "pull request",
+  issue: "issue",
+  document: "document",
+};
+
+function sourceOf(c: Citation) {
+  return c.artifact_type === "document" || c.source_url.includes("notion.")
+    ? { name: "Notion", color: "var(--ctx-notion)" }
+    : { name: "GitHub", color: "var(--ctx-github)" };
+}
+
+function shortTitle(url: string) {
+  try {
+    const u = new URL(url);
+    const blob = u.pathname.split("/blob/");
+    if (blob.length > 1) return blob[1].split("/").slice(1).join("/") || u.pathname;
+    return u.pathname.replace(/^\//, "") || url;
+  } catch {
+    return url;
+  }
+}
 
 export default function AskPage() {
   const { token, loading } = useSession();
@@ -38,95 +68,112 @@ export default function AskPage() {
     }
   }
 
-  if (loading) {
-    return <PageShell><p className="text-sm text-zinc-500">Loading...</p></PageShell>;
-  }
+  if (loading) return <Loading />;
 
   return (
-    <PageShell>
-      <div className="flex w-full max-w-xl flex-col gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Trace a spec/doc to code</CardTitle>
-            <CardDescription>
-              Ask what code implements a Notion doc — every answer is cited, or the system says
-              it doesn&apos;t know.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleAsk} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="question">Question</Label>
-                <Input
-                  id="question"
-                  required
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  placeholder="What implements the spinner widget?"
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="notion-doc-url">Notion doc URL (optional)</Label>
-                <Input
-                  id="notion-doc-url"
-                  value={notionDocUrl}
-                  onChange={(e) => setNotionDocUrl(e.target.value)}
-                  placeholder="https://notion.so/..."
-                />
-              </div>
-              <Button type="submit" disabled={asking}>
-                {asking ? "Asking..." : "Ask"}
-              </Button>
-              {error && <p className="text-sm text-red-600">{error}</p>}
-            </form>
-          </CardContent>
-        </Card>
+    <AppShell
+      title="Trace a doc to code"
+      subtitle="Ask in plain words, or paste a Notion page to find the code that implements it."
+      aside={
+        <div className="flex flex-col gap-2.5 px-2">
+          <span className="ctx-label">Searching</span>
+          <span className="flex items-center gap-2 text-[13px]"><span className="size-2.5 rounded-[3px]" style={{ background: "var(--ctx-github)" }} />GitHub</span>
+          <span className="flex items-center gap-2 text-[13px]"><span className="size-2.5 rounded-[3px]" style={{ background: "var(--ctx-notion)" }} />Notion</span>
+        </div>
+      }
+    >
+      <form onSubmit={handleAsk} className="ctx-glass flex flex-col gap-3.5 rounded-[28px] p-6">
+        <label htmlFor="question" className="ctx-label">Question</label>
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            id="question"
+            required
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Where does ContextOS decide to abstain instead of answering?"
+            className="ctx-field min-w-0 flex-[1_1_320px] rounded-[18px] px-4 py-4 text-base font-medium outline-none"
+          />
+          <button type="submit" disabled={asking} className="ctx-cta cursor-pointer rounded-full px-7 py-4 text-[15px] font-semibold disabled:opacity-60">
+            {asking ? "Asking..." : "Ask"}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor="notion-doc-url" className="ctx-muted text-[13px]">Notion doc URL (optional)</label>
+          <input
+            id="notion-doc-url"
+            value={notionDocUrl}
+            onChange={(e) => setNotionDocUrl(e.target.value)}
+            placeholder="https://notion.so/..."
+            className="ctx-field ctx-mono min-w-0 flex-[1_1_260px] rounded-[14px] px-3.5 py-2.5 text-sm outline-none"
+          />
+        </div>
+        {error && <p className="text-sm" style={{ color: "var(--ctx-coral)" }}>{error}</p>}
+      </form>
 
-        {result && (
-          <Card data-testid="answer-card">
-            <CardHeader>
-              <CardTitle>{result.abstained ? "No confident answer" : "Answer"}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <p className="text-sm text-zinc-800 dark:text-zinc-200">{result.answer}</p>
+      {asking && (
+        <div className="ctx-glass flex items-center gap-3 rounded-[28px] p-6" role="status">
+          <div aria-hidden="true" className="ctx-iri ctx-pulse size-6 rounded-full" />
+          <span className="ctx-muted text-sm">Searching your sources and checking the evidence…</span>
+        </div>
+      )}
 
-              {!result.abstained && result.citations.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <p className="text-xs font-medium text-zinc-500 uppercase">Citations</p>
-                  {result.citations.map((c) => (
-                    <a
-                      key={c.artifact_id}
-                      href={c.source_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between rounded-md border border-zinc-200 px-3 py-2 text-sm hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-                    >
-                      <span className="truncate">{c.source_url}</span>
-                      <span
-                        className={
-                          c.origin === "inferred"
-                            ? "ml-2 shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                            : "ml-2 shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                        }
-                      >
+      {result && !result.abstained && (
+        <div data-testid="answer-card" className="ctx-stagger grid grid-cols-1 gap-5 xl:grid-cols-5">
+          <section className="ctx-glass flex flex-col gap-4 rounded-[28px] p-7 xl:col-span-3">
+            <div className="flex items-center gap-2.5">
+              <div aria-hidden="true" className="ctx-iri size-6 rounded-full" />
+              <h2 className="ctx-serif m-0 text-[28px]">Answer</h2>
+              {result.citations.length > 0 && (
+                <span className="ml-auto rounded-full px-3 py-1.5 text-xs font-semibold" style={{ color: "var(--ctx-ok)", background: "var(--ctx-ok-bg)" }}>
+                  Grounded in {result.citations.length} source{result.citations.length === 1 ? "" : "s"}
+                </span>
+              )}
+            </div>
+            <p className="text-base leading-relaxed whitespace-pre-line">{result.answer}</p>
+          </section>
+
+          {result.citations.length > 0 && (
+            <section className="ctx-glass flex flex-col gap-3 rounded-[28px] p-6 xl:col-span-2">
+              <p className="ctx-label">Citations</p>
+              {result.citations.map((c, i) => {
+                const src = sourceOf(c);
+                return (
+                  <a
+                    key={c.artifact_id}
+                    href={c.source_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ctx-field flex flex-col gap-2 rounded-[18px] p-3.5 transition hover:-translate-y-0.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="grid size-[22px] place-items-center rounded-[7px] text-[11px] font-bold text-white" style={{ background: src.color }}>{i + 1}</span>
+                      <span className="ctx-muted text-xs">{src.name} · {TYPE_LABEL[c.artifact_type] ?? c.artifact_type}</span>
+                      <span className="ml-auto shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={ORIGIN_STYLE[c.origin]}>
                         {ORIGIN_LABEL[c.origin] ?? c.origin}
                       </span>
-                    </a>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </PageShell>
-  );
-}
+                    </div>
+                    <span className="ctx-mono text-[13px] leading-snug break-words">{shortTitle(c.source_url)}</span>
+                  </a>
+                );
+              })}
+            </section>
+          )}
+        </div>
+      )}
 
-function PageShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 p-8 dark:bg-black">
-      {children}
-    </div>
+      {result && result.abstained && (
+        <section data-testid="answer-card" className="ctx-glass ctx-rise flex flex-wrap items-center gap-7 rounded-[28px] p-8">
+          <div aria-hidden="true" className="size-28 rounded-full opacity-80" style={{ background: "radial-gradient(circle at 35% 35%, #fff, #b9b7c9 45%, #77758c 80%)", filter: "blur(2px)" }} />
+          <div className="flex flex-[1_1_360px] flex-col gap-2.5">
+            <h2 className="ctx-serif m-0 text-3xl">No confident answer</h2>
+            <p className="ctx-muted text-[15px] leading-relaxed">{result.answer}</p>
+            <p className="ctx-muted text-sm">Try naming a file or feature, paste the Notion page it comes from, or connect the tool where this was decided.</p>
+            <Link href="/connect" className="mt-1.5 self-start rounded-full px-5 py-3 text-sm font-semibold" style={{ background: "var(--ctx-text)", color: "var(--ctx-bg)" }}>
+              Connect another source
+            </Link>
+          </div>
+        </section>
+      )}
+    </AppShell>
   );
 }

@@ -51,6 +51,19 @@ class VoyageClient:
                 time.sleep(RATE_LIMIT_RETRY_SECONDS)
         raise AssertionError("unreachable")
 
+    def leading_batch_size(self, texts: list[str]) -> int:
+        """How many of `texts`, from the front, fit in one request's token budget."""
+        return len(self._batch_by_token_budget(texts)[0]) if texts else 0
+
+    def embed_batch_once(self, batch: list[str]) -> list[list[float]]:
+        """One request, no retry-sleep: step-wise ingestion (ADR-009) runs
+        inside a time-boxed request and can't afford a 65s retry wait — on a
+        RateLimitError it stops and the next step picks up where it left off."""
+        result = self._client.embed(
+            batch, model=MODEL, input_type="document", output_dimension=EMBEDDING_DIM
+        )
+        return result.embeddings
+
     def embed_query(self, text: str) -> list[float]:
         result = self._client.embed(
             [text], model=MODEL, input_type="query", output_dimension=EMBEDDING_DIM
