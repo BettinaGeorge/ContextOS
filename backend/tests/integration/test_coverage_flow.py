@@ -170,3 +170,26 @@ async def test_errors_and_isolation(client, setup, make_jwt, db_session):
     assert (
         await client.post(f"/coverage/runs/{run['run_id']}/work", headers=other)
     ).status_code == 404
+
+
+class RetiredModelGroq:
+    def judge_requirement(self, key, text, evidence, model=None):
+        request = httpx.Request("POST", "https://api.groq.com")
+        raise groq.NotFoundError(
+            "model_not_found", response=httpx.Response(404, request=request), body=None
+        )
+
+
+@pytest.mark.asyncio
+async def test_retired_model_is_reported_not_hidden(client, setup, db_session):
+    headers = setup["headers"]
+    app.dependency_overrides[get_coverage_service] = lambda: CoverageService(
+        db_session, FakeVoyage(), RetiredModelGroq()
+    )
+    run = (
+        await client.post("/coverage/runs", json={"spec_ref": SPEC_PATH}, headers=headers)
+    ).json()
+    response = await client.post(f"/coverage/runs/{run['run_id']}/work", headers=headers)
+    assert (response.status_code, response.json()["error"]) == (503, "model_unavailable")
+    after = (await client.get(f"/coverage/runs/{run['run_id']}", headers=headers)).json()
+    assert after["judged"] == 0  # nothing was mislabeled "needs a human"

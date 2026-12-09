@@ -10,7 +10,12 @@ from src.core.auth import CurrentUser, get_current_user
 from src.core.db import get_db
 from src.models.coverage import CoverageRun, CoverageStatus, RequirementCoverage
 from src.repositories.workspace_repository import WorkspaceRepository
-from src.services.coverage_svc import CoverageService, NoRequirementsError, SpecNotFoundError
+from src.services.coverage_svc import (
+    CoverageService,
+    ModelUnavailableError,
+    NoRequirementsError,
+    SpecNotFoundError,
+)
 
 router = APIRouter(prefix="/coverage", tags=["coverage"])
 
@@ -179,7 +184,15 @@ async def work_run(
     db: AsyncSession = Depends(get_db),
     service: CoverageService = Depends(get_coverage_service),
 ) -> RunResponse:
-    result = await service.work(await _workspace_id(db, user), run_id)
+    try:
+        result = await service.work(await _workspace_id(db, user), run_id)
+    except ModelUnavailableError as exc:
+        raise DomainError(
+            error="model_unavailable",
+            detail="The AI provider refused the request (check the API key and model). "
+            "No requirement was marked; the run can continue once it is fixed.",
+            status_code=503,
+        ) from exc
     if result is None:
         raise NotFoundError(error="run_not_found")
     return _to_run(*result)
