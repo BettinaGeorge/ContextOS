@@ -1,5 +1,6 @@
 import base64
 import binascii
+import re
 from datetime import datetime
 from typing import Any
 
@@ -34,6 +35,9 @@ SKIP_EXTENSIONS = {
     ".pdf",
     ".lock",
 }
+
+SPEC_KIT_FILE_RE = re.compile(r"^specs/[^/]+/(spec|tasks)\.md$")
+TOOLING_PREFIXES = (".claude/", ".specify/", ".github/", ".vscode/", ".idea/")
 
 
 class GitHubConnector(BaseConnector):
@@ -98,12 +102,7 @@ class GitHubConnector(BaseConnector):
             params={"recursive": "1"},
         )
         tree_resp.raise_for_status()
-        blobs = [
-            item
-            for item in tree_resp.json().get("tree", [])
-            if item["type"] == "blob"
-            and not any(item["path"].endswith(ext) for ext in SKIP_EXTENSIONS)
-        ][:MAX_FILES]
+        blobs = select_blobs(tree_resp.json().get("tree", []))
 
         artifacts = []
         for blob in blobs:
@@ -217,6 +216,26 @@ class GitHubConnector(BaseConnector):
         # which is a reasonable Phase 2 addition, not required by spec.md's
         # acceptance criteria for this workflow.
         return []
+
+
+def _ingest_priority(path: str) -> int:
+    """Lower goes first. The file cap cuts the alphabetical tail, which is exactly where
+    `specs/` lives, so Spec Kit specs and task lists (what the coverage map reads, specs/004)
+    always fit, and agent tooling folders are the first to be dropped."""
+    if SPEC_KIT_FILE_RE.match(path):
+        return 0
+    if path.startswith(TOOLING_PREFIXES):
+        return 2
+    return 1
+
+
+def select_blobs(tree: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    blobs = [
+        item
+        for item in tree
+        if item["type"] == "blob" and not any(item["path"].endswith(ext) for ext in SKIP_EXTENSIONS)
+    ]
+    return sorted(blobs, key=lambda item: _ingest_priority(item["path"]))[:MAX_FILES]
 
 
 def _parse_dt(value: str | None) -> datetime | None:
