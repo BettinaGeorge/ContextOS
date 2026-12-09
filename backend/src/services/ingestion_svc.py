@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.connectors.base import ConnectorAuthError
+from src.connectors.base import ConnectorAuthError, ConnectorNotFoundError
 from src.core.job_worker import (
     BACKOFF_SECONDS,
     MAX_ATTEMPTS,
@@ -41,7 +41,7 @@ class IngestionService:
     async def trigger(self, workspace_id: uuid.UUID, connector_id: uuid.UUID) -> Job:
         connector = await self._connectors.get_by_id(workspace_id, connector_id)
         if connector is None:
-            raise ValueError(f"No connector {connector_id} in workspace {workspace_id}")
+            raise ConnectorNotFoundError(f"No connector {connector_id} in workspace {workspace_id}")
         job_type = _JOB_TYPE_FOR_SOURCE[connector.source_system]
         job, created = await self._jobs.enqueue_or_get(workspace_id, connector_id, job_type)
         if created:
@@ -138,7 +138,7 @@ async def _handle_ingestion_job(job: Job, session: AsyncSession) -> None:
     connector_repo = ConnectorRepository(session)
     connector = await connector_repo.get_by_id(job.workspace_id, job.connector_id)
     if connector is None:
-        raise ValueError(f"Connector {job.connector_id} not found for job {job.id}")
+        raise ConnectorNotFoundError(f"Connector {job.connector_id} not found for job {job.id}")
 
     try:
         await ConnectorService(session).ingest(job.workspace_id, connector)
