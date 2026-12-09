@@ -17,6 +17,7 @@ from src.coverage.links import (
     best_chunks,
     commit_links,
     file_mention_links,
+    is_intent_path,
     tasks_for,
 )
 from src.coverage.requirements import (
@@ -41,10 +42,6 @@ MAX_INFERRED = 5
 # Deep enough that real code survives once intent documents are filtered out: on this
 # repository a depth of 12 often left nothing (found in the first real run).
 RETRIEVAL_DEPTH = 40
-# Files that state intent (specs, decisions, READMEs, handoff notes), not implementation. A
-# requirement can't be proven built by a document that describes it (specs/004 FR-005).
-INTENT_FOLDERS = ("specs/", ".specify/", "docs/")
-PROSE_EXTENSIONS = (".md", ".mdx", ".txt", ".rst")
 # Vercel Hobby cuts a function at 300s (ADR-009); stop starting new judgments after this.
 WORK_BUDGET_SECONDS = 150.0
 # Keeps one judgment well inside Groq's free-tier tokens-per-minute (plan.md, Risks).
@@ -107,8 +104,7 @@ def _is_intent_doc(a: Artifact) -> bool:
         return True
     if a.artifact_type != ArtifactType.source_file:
         return False
-    path = base_path(a.source_artifact_id)
-    return path.startswith(INTENT_FOLDERS) or path.lower().endswith(PROSE_EXTENSIONS)
+    return is_intent_path(base_path(a.source_artifact_id))
 
 
 def _evidence_item(a: Artifact, origin: str, why: str) -> dict:
