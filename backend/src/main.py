@@ -48,6 +48,7 @@ app.add_middleware(
 from src.api.ask import router as ask_router  # noqa: E402
 from src.api.auth import router as auth_router  # noqa: E402
 from src.api.connectors import router as connectors_router  # noqa: E402
+from src.api.coverage import router as coverage_router  # noqa: E402
 
 # Importing api.ingest also runs services.ingestion_svc at module load time,
 # which registers its job handlers with the worker (T022/T039) — this must
@@ -60,6 +61,7 @@ app.include_router(workspaces_router)
 app.include_router(connectors_router)
 app.include_router(ingest_router)
 app.include_router(ask_router)
+app.include_router(coverage_router)
 
 
 @app.get("/health")
