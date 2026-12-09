@@ -1,6 +1,12 @@
+import asyncio
+import re
+import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
+import groq
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.coverage.links import (
@@ -20,6 +26,7 @@ from src.coverage.requirements import (
     spec_folder,
     spec_number,
 )
+from src.llm.groq_client import EvidenceItem, GroqClient
 from src.llm.voyage_client import VoyageClient
 from src.models.artifact import Artifact, ArtifactType
 from src.models.coverage import CoverageRun, CoverageStatus, RequirementCoverage, RunStatus
@@ -34,6 +41,23 @@ RETRIEVAL_DEPTH = 12
 # Folders that state intent (specs, decisions, the PRD), not implementation. A requirement
 # can't be proven built by a document that describes it (specs/004 FR-005).
 INTENT_FOLDERS = ("specs/", ".specify/", "docs/")
+# Vercel Hobby cuts a function at 300s (ADR-009); stop starting new judgments after this.
+WORK_BUDGET_SECONDS = 150.0
+# Keeps one judgment well inside Groq's free-tier tokens-per-minute (plan.md, Risks).
+EVIDENCE_CHARS = 1200
+
+STATUS_RE = re.compile(r"STATUS:\s*(done|partial|missing|needs_human)\b", re.IGNORECASE)
+REASON_RE = re.compile(r"REASON:\s*(.+)", re.IGNORECASE | re.DOTALL)
+CITE_RE = re.compile(r"\[cite:([^\]]+)\]")
+# Provider hiccups that a later step should simply retry (FR-011).
+TRANSIENT_ERRORS = (groq.RateLimitError, groq.APIConnectionError, groq.InternalServerError)
+
+NO_EVIDENCE_REASON = "No implementing evidence was found in the connected sources."
+UNPARSEABLE_REASON = "The automatic check gave no usable answer; a person should look at this."
+UNCITED_REASON = (
+    "The automatic check claimed this is built but cited nothing it was shown; "
+    "a person should confirm."
+)
 
 
 class SpecNotFoundError(Exception):
@@ -85,14 +109,117 @@ def _evidence_item(a: Artifact, origin: str, why: str) -> dict:
     }
 
 
+@dataclass
+class Judgment:
+    status: CoverageStatus
+    reason: str
+    cited: list[str]
+
+
+def parse_judgment(reply: str, shown_ids: set[str]) -> Judgment:
+    """FR-006 to FR-008. Only ids that were in the evidence sent count as citations
+    (Principle I); done or partial without one becomes needs_human."""
+    status_match = STATUS_RE.search(reply)
+    if status_match is None:
+        return Judgment(CoverageStatus.needs_human, UNPARSEABLE_REASON, [])
+    status = CoverageStatus(status_match.group(1).lower())
+    reason_match = REASON_RE.search(reply)
+    raw_reason = reason_match.group(1) if reason_match else ""
+    cited = [i for i in dict.fromkeys(CITE_RE.findall(raw_reason)) if i in shown_ids]
+    reason = " ".join(CITE_RE.sub("", raw_reason).split()) or "No reason given."
+    if status in (CoverageStatus.done, CoverageStatus.partial) and not cited:
+        return Judgment(CoverageStatus.needs_human, UNCITED_REASON, [])
+    return Judgment(status, reason, cited)
+
+
 class CoverageService:
     """The spec coverage map (specs/004, ADR-010). Starting a run is cheap and deterministic:
     parse, link explicitly, retrieve. Judging happens later, in time-boxed steps."""
 
-    def __init__(self, session: AsyncSession, voyage_client: VoyageClient | None = None):
+    def __init__(
+        self,
+        session: AsyncSession,
+        voyage_client: VoyageClient | None = None,
+        groq_client: GroqClient | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self._artifacts = ArtifactRepository(session)
         self._coverage = CoverageRepository(session)
         self._voyage_client = voyage_client
+        self._groq_client = groq_client
+        self._clock = clock
+
+    @property
+    def _groq(self) -> GroqClient:
+        if self._groq_client is None:
+            self._groq_client = GroqClient()
+        return self._groq_client
+
+    async def get_run(
+        self, workspace_id: uuid.UUID, run_id: uuid.UUID
+    ) -> tuple[CoverageRun, list[RequirementCoverage]] | None:
+        run = await self._coverage.get_run(workspace_id, run_id)
+        if run is None:
+            return None
+        return run, await self._coverage.requirements(workspace_id, run_id)
+
+    async def work(
+        self,
+        workspace_id: uuid.UUID,
+        run_id: uuid.UUID,
+        budget_seconds: float = WORK_BUDGET_SECONDS,
+    ) -> tuple[CoverageRun, list[RequirementCoverage]] | None:
+        """One time-boxed step (FR-010): judge pending requirements until the budget is spent
+        or the provider asks us to slow down (FR-011), then report progress."""
+        run = await self._coverage.get_run(workspace_id, run_id)
+        if run is None:
+            return None
+        deadline = self._clock() + budget_seconds
+        for row in await self._coverage.pending(workspace_id, run_id):
+            if self._clock() >= deadline:
+                break
+            try:
+                judgment = await self._judge(workspace_id, row)
+            except TRANSIENT_ERRORS:
+                break
+            except groq.APIStatusError:
+                judgment = Judgment(CoverageStatus.needs_human, UNPARSEABLE_REASON, [])
+            cited = set(judgment.cited)
+            row.status = judgment.status
+            row.reason = judgment.reason
+            row.evidence = [{**e, "cited": e["artifact_id"] in cited} for e in row.evidence]
+            row.judged_at = datetime.now(UTC)
+            await self._coverage.commit()
+
+        rows = await self._coverage.requirements(workspace_id, run_id)
+        if run.status == RunStatus.running and all(
+            r.status != CoverageStatus.pending for r in rows
+        ):
+            run.status = RunStatus.complete
+            run.completed_at = datetime.now(UTC)
+            await self._coverage.commit()
+        return run, rows
+
+    async def _judge(self, workspace_id: uuid.UUID, row: RequirementCoverage) -> Judgment:
+        evidence = []
+        for item in row.evidence:
+            artifact = await self._artifacts.get_by_id(workspace_id, uuid.UUID(item["artifact_id"]))
+            if artifact is not None:
+                evidence.append(
+                    EvidenceItem(
+                        artifact_id=item["artifact_id"],
+                        artifact_type=item["artifact_type"],
+                        source_url=item["source_url"],
+                        origin=item["origin"],
+                        content=f"{artifact.title}\n{artifact.content[:EVIDENCE_CHARS]}",
+                    )
+                )
+        if not evidence:
+            return Judgment(CoverageStatus.missing, NO_EVIDENCE_REASON, [])
+        reply = await asyncio.to_thread(
+            self._groq.judge_requirement, row.req_key, row.text, evidence
+        )
+        return parse_judgment(reply, {e.artifact_id for e in evidence})
 
     @property
     def _voyage(self) -> VoyageClient:

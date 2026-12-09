@@ -21,9 +21,9 @@ Each task names the requirement keys it serves and the files it touches, so the 
 
 ## Phase 3 — Judging and API (PR: coverage judge)
 
-- [ ] T010 [US1] `judge_requirement` with its own system prompt and escaped requirement block (FR-006, FR-009) in `backend/src/llm/groq_client.py`
-- [ ] T011 [US1] Reply parsing and citation validation, done/partial without valid citation becomes needs_human (FR-006, FR-007, FR-008) in `backend/src/services/coverage_svc.py`
-- [ ] T012 [US2] Time-boxed `work` step; rate-limit leaves pending (FR-010, FR-011) in `backend/src/services/coverage_svc.py`
+- [x] T010 [US1] `judge_requirement` with its own system prompt and escaped requirement block (FR-006, FR-009) in `backend/src/llm/groq_client.py`
+- [x] T011 [US1] Reply parsing and citation validation, done/partial without valid citation becomes needs_human (FR-006, FR-007, FR-008) in `backend/src/services/coverage_svc.py`
+- [x] T012 [US2] Time-boxed `work` step; rate-limit leaves pending (FR-010, FR-011) in `backend/src/services/coverage_svc.py`
 - [ ] T013 [US1] [US2] API routes (FR-001, FR-010, FR-012) in `backend/src/api/coverage.py`, registered in `backend/src/main.py`
 - [ ] T014 [US1] [US2] Integration test of the whole flow with fake model and fake embeddings in `backend/tests/integration/test_coverage_flow.py`
 
