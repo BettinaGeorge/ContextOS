@@ -170,3 +170,68 @@ export function askQuestion(
     body: JSON.stringify({ question, notion_doc_url: notionDocUrl ?? null }),
   });
 }
+
+// --- Spec coverage map (specs/004-spec-coverage-map/plan.md, API contract) ---
+export type CoverageStatus = "pending" | "done" | "partial" | "missing" | "needs_human";
+
+export interface CoverageEvidence {
+  artifact_id: string;
+  title: string;
+  source_url: string;
+  artifact_type: string;
+  origin: "explicit" | "inferred";
+  why: string;
+  cited: boolean;
+}
+
+export interface CoverageRequirement {
+  key: string;
+  text: string;
+  line: number;
+  status: CoverageStatus;
+  reason: string | null;
+  evidence: CoverageEvidence[];
+  task_claims: { task_id: string; done: boolean }[];
+}
+
+export interface CoverageRun {
+  run_id: string;
+  spec_ref: string;
+  spec_title: string;
+  spec_url: string;
+  status: "running" | "complete";
+  created_at: string;
+  total: number;
+  judged: number;
+  counts: Record<Exclude<CoverageStatus, "pending">, number>;
+  vector_search: boolean;
+  requirements: CoverageRequirement[];
+}
+
+export interface CoverageSpec {
+  spec_ref: string;
+  title: string;
+  source_url: string;
+  kind: "repo" | "notion";
+  latest_run: { run_id: string; status: string; created_at: string } | null;
+}
+
+export function listCoverageSpecs(token: string): Promise<CoverageSpec[]> {
+  return request<CoverageSpec[]>("/coverage/specs", { token });
+}
+
+export function startCoverageRun(token: string, specRef: string): Promise<CoverageRun> {
+  return request<CoverageRun>("/coverage/runs", {
+    method: "POST",
+    token,
+    body: JSON.stringify({ spec_ref: specRef }),
+  });
+}
+
+export function getCoverageRun(token: string, runId: string): Promise<CoverageRun> {
+  return request<CoverageRun>(`/coverage/runs/${runId}`, { token });
+}
+
+export function workCoverageRun(token: string, runId: string): Promise<CoverageRun> {
+  return request<CoverageRun>(`/coverage/runs/${runId}/work`, { method: "POST", token });
+}
