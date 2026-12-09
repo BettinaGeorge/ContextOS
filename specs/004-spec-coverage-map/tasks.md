@@ -13,11 +13,11 @@ Each task names the requirement keys it serves and the files it touches, so the 
 
 ## Phase 2 — Storage and explicit links (PR: coverage store)
 
-- [ ] T005 [US1] Explicit link rules with tests (FR-004) in `backend/src/coverage/links.py` and `backend/tests/unit/test_coverage_links.py`
-- [ ] T006 [US1] Models `CoverageRun`, `RequirementCoverage` (FR-012, FR-013) in `backend/src/models/coverage.py`
-- [ ] T007 [US1] Migration with RLS enabled (FR-012, FR-013) in `backend/alembic/versions/b4c8e1f20a11_coverage_tables.py`
-- [ ] T008 [US1] Repository, workspace-scoped (FR-013) in `backend/src/repositories/coverage_repository.py`
-- [ ] T009 [US1] [US3] `CoverageService.list_specs` and `start_run`: specs list, rebuild, parse, explicit evidence, inferred retrieval excluding the spec folder (FR-001, FR-003, FR-004, FR-005) in `backend/src/services/coverage_svc.py`
+- [x] T005 [US1] Explicit link rules with tests (FR-004) in `backend/src/coverage/links.py` and `backend/tests/unit/test_coverage_links.py`
+- [x] T006 [US1] Models `CoverageRun`, `RequirementCoverage` (FR-012, FR-013) in `backend/src/models/coverage.py`
+- [x] T007 [US1] Migration with RLS enabled (FR-012, FR-013) in `backend/alembic/versions/b4c8e1f20a11_coverage_tables.py`
+- [x] T008 [US1] Repository, workspace-scoped (FR-013) in `backend/src/repositories/coverage_repository.py`
+- [x] T009 [US1] [US3] `CoverageService.list_specs` and `start_run`: specs list, rebuild, parse, explicit evidence, inferred retrieval excluding the spec folder (FR-001, FR-003, FR-004, FR-005) in `backend/src/services/coverage_svc.py`
 
 ## Phase 3 — Judging and API (PR: coverage judge)
 

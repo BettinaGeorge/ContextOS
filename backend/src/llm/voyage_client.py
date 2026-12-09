@@ -70,6 +70,16 @@ class VoyageClient:
         )
         return result.embeddings[0]
 
+    def embed_queries_once(self, texts: list[str]) -> list[list[float]]:
+        """Many short query texts in one request, no retry-sleep: a coverage run embeds all
+        of a spec's requirements at once to stay within 3 requests a minute (ADR-010)."""
+        if not texts:
+            return []
+        result = self._client.embed(
+            texts, model=MODEL, input_type="query", output_dimension=EMBEDDING_DIM
+        )
+        return result.embeddings
+
     def _batch_by_token_budget(self, texts: list[str]) -> list[list[str]]:
         """Greedily groups texts so each batch's real token count (Voyage's
         own tokenizer, not an estimate) stays under MAX_TOKENS_PER_BATCH. A

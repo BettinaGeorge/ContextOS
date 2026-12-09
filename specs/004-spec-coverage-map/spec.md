@@ -30,7 +30,7 @@ A tech lead opens the Coverage page, picks a spec file from the connected repo (
 2. **Given** a commit whose message names the spec number and a task that references FR-002, **When** coverage runs, **Then** that commit is shown as explicit evidence for FR-002.
 3. **Given** the model says "done" but cites only ids that were not in the evidence it was given, **When** the result is validated, **Then** the requirement is stored as needs a human, not done.
 4. **Given** the model says "missing", **When** the result is stored, **Then** no citation is required and the reason says no implementing evidence was found.
-5. **Given** a requirement whose only retrieved evidence is the spec's own folder (spec, plan, tasks), **When** coverage runs, **Then** those files are not used as evidence, because a spec cannot prove itself built.
+5. **Given** a requirement whose only retrieved evidence is the spec's own folder (spec, plan, tasks), **When** coverage runs, **Then** those files are not used as evidence, because a spec cannot prove itself built. The same holds for other intent documents such as the PRD and ADRs.
 
 ---
 
@@ -76,7 +76,7 @@ The same flow works when the spec is a connected Notion page whose text uses req
 - **FR-002**: System MUST parse requirements from spec text: lines containing a bold `**FR-NNN**` or `**REQ-NNN**` key (or the same key followed by a colon at line start in plain text), and, only when no keyed lines exist, bullet lines containing MUST, MUST NOT or SHALL, keyed `R-1`, `R-2`, … Each requirement records its key, text and line number.
 - **FR-003**: System MUST rebuild a repository spec's full text from its stored chunks, in line order, before parsing it.
 - **FR-004**: System MUST find explicit evidence for each requirement, in this order: (a) tasks in the spec's own `tasks.md` that mention the requirement key; (b) ingested source files whose path appears in such a task; (c) commits and pull requests whose text names the spec number and either the requirement key or one of those task IDs (ranges like `T031-T032` expand); (d) source files whose text names both the spec number and the requirement key.
-- **FR-005**: System MUST add inferred evidence from the existing keyword + vector retrieval using the requirement text, labeled inferred, and MUST exclude any file under the spec's own `specs/NNN-*/` folder from evidence.
+- **FR-005**: System MUST add inferred evidence from the existing keyword + vector retrieval using the requirement text, labeled inferred, and MUST exclude intent documents from evidence: any file under `specs/`, `.specify/` or `docs/` (specs, plans, ADRs and the PRD describe what should exist, not what does).
 - **FR-006**: System MUST assign each requirement exactly one status: `done`, `partial`, `missing` or `needs_human`.
 - **FR-007**: System MUST store `done` or `partial` only when at least one citation the model gave is an artifact from the evidence it was shown; otherwise the status becomes `needs_human`.
 - **FR-008**: System MUST allow `missing` without citations, and MUST store `needs_human` when the model's reply cannot be parsed.
