@@ -35,6 +35,6 @@ Each task names the requirement keys it serves and the files it touches, so the 
 
 ## Phase 5 — Eval (PR: coverage eval)
 
-- [ ] T018 Eval labels for specs 001–003 (FR-016) in `specs/004-spec-coverage-map/eval-labels.md`
-- [ ] T019 Agreement script (FR-016) in `backend/scripts/coverage_eval.py` with tests in `backend/tests/unit/test_coverage_eval.py`
+- [x] T018 Eval labels for specs 001–003 (FR-016) in `specs/004-spec-coverage-map/eval-labels.md`
+- [x] T019 Agreement script (FR-016) in `backend/scripts/coverage_eval.py` with tests in `backend/tests/unit/test_coverage_eval.py`
 - [ ] T020 (OWNER) Confirm or correct the draft labels, run the eval against a workspace with this repo ingested, record results in `specs/004-spec-coverage-map/validation.md` (SC-001, SC-002)
