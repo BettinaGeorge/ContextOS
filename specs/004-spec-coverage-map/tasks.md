@@ -6,10 +6,10 @@ Each task names the requirement keys it serves and the files it touches, so the 
 
 ## Phase 1 — Parsing (PR: requirement extraction)
 
-- [ ] T001 [US1] Tests for requirement parsing, keyed and MUST/SHALL fallback, duplicates, line numbers (FR-002) in `backend/tests/unit/test_coverage_requirements.py`
-- [ ] T002 [US1] Implement `parse_requirements` in `backend/src/coverage/requirements.py` (FR-002)
-- [ ] T003 [US1] Tests and implementation for rebuilding spec text from overlapping chunks (FR-003) in `backend/src/coverage/requirements.py`
-- [ ] T004 [US1] Tests and implementation for parsing `tasks.md` (task id, checked, requirement keys, backticked paths) and spec numbers (FR-004, FR-014) in `backend/src/coverage/requirements.py`
+- [x] T001 [US1] Tests for requirement parsing, keyed and MUST/SHALL fallback, duplicates, line numbers (FR-002) in `backend/tests/unit/test_coverage_requirements.py`
+- [x] T002 [US1] Implement `parse_requirements` in `backend/src/coverage/requirements.py` (FR-002)
+- [x] T003 [US1] Tests and implementation for rebuilding spec text from overlapping chunks (FR-003) in `backend/src/coverage/requirements.py`
+- [x] T004 [US1] Tests and implementation for parsing `tasks.md` (task id, checked, requirement keys, backticked paths) and spec numbers (FR-004, FR-014) in `backend/src/coverage/requirements.py`
 
 ## Phase 2 — Storage and explicit links (PR: coverage store)
 
