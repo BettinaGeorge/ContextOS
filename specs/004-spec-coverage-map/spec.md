@@ -82,7 +82,7 @@ The same flow works when the spec is a connected Notion page whose text uses req
 - **FR-008**: System MUST allow `missing` without citations, and MUST store `needs_human` when the model's reply cannot be parsed.
 - **FR-009**: System MUST treat requirement text, spec text and evidence as untrusted content, escaped inside delimited blocks, never as instructions (Principle III, ADR-008).
 - **FR-010**: System MUST process a run in steps, each bounded by a time budget below the hosting limit, and report progress (judged count and total) after each step.
-- **FR-011**: System MUST leave a requirement pending, not failed, when the model call is rate-limited or hits a transient provider error (connection, 5xx), so a later step retries it. A non-transient provider error (for example a rejected request) stores `needs_human` instead, so one bad requirement cannot stall a run forever.
+- **FR-011**: System MUST leave a requirement pending, not failed, when the model call is rate-limited or hits a transient provider error (connection, 5xx), so a later step retries it. A rejected request for one requirement (HTTP 400) stores `needs_human`, so one bad requirement cannot stall a run forever. A configuration error that would fail every requirement (rejected key, retired model) stops the step with a clear error and leaves requirements pending.
 - **FR-012**: System MUST persist each run and its per-requirement results, and MUST return the latest run for a spec without recomputing it.
 - **FR-013**: System MUST scope runs, results and every query by workspace (Principle VI).
 - **FR-014**: System MUST show, beside each requirement, the tasks that reference it and whether each is checked, labeled as the spec author's claim.

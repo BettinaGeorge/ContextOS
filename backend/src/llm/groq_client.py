@@ -119,8 +119,9 @@ class GroqClient:
         citations validated by CoverageService, never trusted as is."""
         response = self._client.chat.completions.create(
             model=model,
-            max_tokens=300,
+            max_tokens=400,
             temperature=0,
+            reasoning_effort=REASONING_EFFORT,
             messages=[
                 {"role": "system", "content": COVERAGE_SYSTEM_PROMPT},
                 {

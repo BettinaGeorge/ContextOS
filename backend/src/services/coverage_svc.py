@@ -68,6 +68,10 @@ class NoRequirementsError(Exception):
     pass
 
 
+class ModelUnavailableError(Exception):
+    """The model provider refused for a reason that retrying won't fix (key, model, access)."""
+
+
 @dataclass
 class SpecSummary:
     spec_ref: str
@@ -182,8 +186,14 @@ class CoverageService:
                 judgment = await self._judge(workspace_id, row)
             except TRANSIENT_ERRORS:
                 break
-            except groq.APIStatusError:
+            except groq.BadRequestError:
+                # This one request was rejected (for example, too long): one requirement
+                # must not stall the run forever.
                 judgment = Judgment(CoverageStatus.needs_human, UNPARSEABLE_REASON, [])
+            except groq.APIStatusError as exc:
+                # A rejected key or a retired model fails every requirement the same way.
+                # Calling that "needs a human" 27 times would hide the real problem.
+                raise ModelUnavailableError(str(exc)) from exc
             cited = set(judgment.cited)
             row.status = judgment.status
             row.reason = judgment.reason
