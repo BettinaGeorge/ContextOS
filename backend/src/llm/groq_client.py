@@ -6,11 +6,15 @@ from groq import Groq
 from src.core.config import get_settings
 
 # Free-tier, no-card-required hosted inference (ADR-001 revision — see
-# "Alternatives considered" for why Claude/Anthropic was ruled out). Llama
-# 3.3 70B is the general-purpose default; 3.1 8B is available as a faster/
-# higher-rate-limit fallback if needed.
-MODEL_DEFAULT = "llama-3.3-70b-versatile"
-MODEL_FAST = "llama-3.1-8b-instant"
+# "Alternatives considered" for why Claude/Anthropic was ruled out). Groq retired
+# the Llama 3.x models this started on (ADR-002 addendum, 2026-12-10); gpt-oss-120b
+# is the default and 20b the faster fallback.
+MODEL_DEFAULT = "openai/gpt-oss-120b"
+MODEL_FAST = "openai/gpt-oss-20b"
+# gpt-oss reasons before answering, and that reasoning counts against max_tokens and
+# the free tier's tokens per minute. Grounded answers with a fixed citation format
+# don't need deep reasoning.
+REASONING_EFFORT = "low"
 
 # Fixed instructions only — this string never has retrieved content
 # concatenated into it. That is the isolation boundary FR-015 / Constitution
@@ -96,6 +100,7 @@ class GroqClient:
         response = self._client.chat.completions.create(
             model=model,
             max_tokens=1024,
+            reasoning_effort=REASONING_EFFORT,
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_turn},
