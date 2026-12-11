@@ -1,6 +1,6 @@
 # ContextOS — Product Requirements Document
 
-Status: **Draft v1 — approved for Phase 1 MVP scope.** Source of truth for product scope. Architecture decisions live in `docs/decisions/`. Full original context lives in `CONTEXT_OS_CLAUDE_HANDOFF.md` (background reference, not authoritative where this document differs).
+Status: **v2 (2026-12-09) — adds the spec coverage map direction (§11).** v1 was approved for Phase 1 MVP scope; §1–§10 below are kept as written, with v2 changes called out where they apply. Source of truth for product scope. Architecture decisions live in `docs/decisions/`. Full original context lives in `CONTEXT_OS_CLAUDE_HANDOFF.md` (background reference, not authoritative where this document differs).
 
 ## 1. Decisions locked so far
 
@@ -12,6 +12,8 @@ Status: **Draft v1 — approved for Phase 1 MVP scope.** Source of truth for pro
 | Timeline | Working MVP by Friday, 2026-07-24, then continuous iteration | Originally targeted "end of weekend" (~1 day); extended to ~6 days once that proved too tight a constraint on its own. Scope in §4 is still cut below the handoff's original MVP definition (§8-9 of the handoff) — the extra days buy room to do the same scope carefully (real tests, a more thorough manual eval pass) rather than an excuse to silently add scope. |
 | First persona | Engineer switching teams / joining an existing team | See §2. |
 | First workflow | Trace a spec/doc to code | Adapted from "trace a ticket to code" since Notion has no ticket-ID scheme. See §5. |
+| Product wedge (v2, 2026-12-09) | A living spec coverage map | "Connects your tools and answers questions" is already owned by well-funded tools (Unblocked, Qodo, CodeRabbit). Nobody shows a small team how much of a whole spec is built, across PRs and over time. See §11. |
+| Second persona (v2, 2026-12-09) | Tech lead who owns the spec | They feel "is this feature actually done?" at sprint end, and they are the one who pays. See §11. |
 
 ## 2. Primary persona
 
@@ -22,7 +24,7 @@ Why this persona first:
 - The job is bounded and concrete: "understand this thing I don't own yet," not open-ended exploration.
 - Naturally forces the product to prove cross-artifact relationship reconstruction, which is the actual differentiator — not just Q&A over one source.
 
-Deferred personas (not designed for yet): engineering managers/leads (need aggregate visibility, not single-question answers — different UI), PMs/designers (need design-artifact connectors not yet built).
+Deferred personas (not designed for yet): ~~engineering managers/leads (need aggregate visibility, not single-question answers — different UI)~~ **moved into scope in v2 (§11): the coverage map is that aggregate view**, PMs/designers (need design-artifact connectors not yet built).
 
 ## 3. MVP objective
 
@@ -81,6 +83,8 @@ This is intentionally narrower than the handoff's original MVP section. Anything
 
 Use the canonical artifact/relationship model from the handoff (§12) as-is for this Phase 1 build, scoped to the artifact types actually needed: `source_file`, `commit`, `pull_request`, `issue`, `document` (Notion page). Relationship origins used in this Phase 1 build: `explicit` and `metadata-derived` only — `model-inferred` and `user-confirmed` are schema-ready but not exercised yet.
 
+**v2 note (2026-12-09):** the coverage map (§11) is the first feature to exercise `model-inferred` relationships. They stay labeled as inferred everywhere they appear, per constitution principle II.
+
 ## 7. Success criteria
 
 **Phase 1 MVP (functional bar, not a benchmark):**
@@ -121,3 +125,30 @@ Carried over from the handoff (§21), still valid:
 - Real thresholds for the near-term success metrics in §7 — can't be set responsibly before the eval harness exists.
 - ~~**Re-ingestion idempotency: what makes an artifact "the same" across runs.**~~ **RESOLVED** — identity is (workspace, source system, artifact type, source artifact id) with a unique constraint; GitHub files are keyed by path; a SHA-256 content checksum decides what is re-embedded. See ADR-005 and `specs/003-reliability-hardening/`.
 - ~~**Connector token acquisition: manual PAT/integration-token paste (current) vs. Supabase OAuth providers (GitHub, Notion) using `session.provider_token`.**~~ **RESOLVED 2026-07-23** — revisited once Phase 1's core loop was validated live against a real repo, exactly as this entry anticipated. Decided *against* the `session.provider_token` approach this entry originally sketched (confirmed unusable: Supabase doesn't persist it past the callback moment) in favor of two dedicated OAuth mechanisms: a **GitHub App** for repo access (`docs/decisions/ADR-003-github-app-connector.md`) and a **Notion public integration** (`docs/decisions/ADR-004-notion-public-integration.md`). Full scope, including the accompanying multi-workspace-per-user change this unlocks, is specified in `specs/002-oauth-connectors-dashboard/`.
+
+## 11. v2 direction: a living spec coverage map (decided 2026-12-09)
+
+**Decision.** ContextOS stops competing as a general "ask questions about your code" tool and owns one sharper job: for every requirement in a spec, show where it lives in the code, which PR shipped it, what is still missing, and what has drifted since. Every status comes with cited evidence or an honest "not found." The trace-a-doc workflow (§5) stays; the coverage map is that same workflow run over a whole spec.
+
+**Why.** Market research (strategy doc, 2026-12-09): cross-tool Q&A and per-PR "does this PR match its ticket" checks are crowded and well funded. Those tools judge one PR against one linked spec at merge time. Nobody gives a small, AI-heavy team a whole-spec, across-time view.
+
+**Persona.** The tech lead or founding engineer at a 3–30 person team who writes specs (Spec Kit markdown or Notion) and ships much of the code with AI agents. The engineer-joining-a-team persona (§2) still uses the trace workflow.
+
+**In scope for v2** (each its own spec under `specs/`):
+- **004 — Spec coverage map v1.** Split a spec into requirements. For each one, find implementing code and PRs: deterministic links first (requirement IDs such as `FR-012` in commits, PR titles or code), then retrieval. Status is one of done / partial / missing / needs a human, each with citations. Repo markdown specs (`specs/*/spec.md`) first, Notion pages second.
+- **005 — Drift detection.** Flag requirements whose implementing code changed after the spec, and spec lines edited after the code shipped.
+- **006 — Coverage delta on PRs.** A GitHub Action that comments "this PR moves spec 003 from 7/12 to 9/12 requirements," with links.
+
+**Still out of scope:** auto-fixing code or specs, Jira (stays Phase 4), multi-repo, team invite UI, billing.
+
+**Rules this must keep:**
+- A requirement is only "done" with a citation to a retrieved artifact. Thin evidence means "needs a human," never a guess (principle I).
+- Deterministic matches are shown as confirmed; AI-judged matches are labeled "inferred" (principle II).
+- Spec text and code are untrusted content, escaped before reaching the model (principle III).
+
+**Roadmap gate exception.** `docs/roadmap.md` says no new workflows before Phase 3 (reliability) is done. This decision pulls the coverage map forward from Phase 7 anyway, because it is the product's differentiator and the reason to choose ContextOS over the tools in §11's "Why". To keep the spirit of the gate, spec 004 must ship with a small labeled eval set: the requirements of this repo's own specs 001–003, hand-marked done / partial / missing, and the coverage map's accuracy against them recorded in that spec's validation file. That eval set is also the first real piece of the Phase 3 harness.
+
+**Success criteria for v2:**
+- On this repo's specs 001–003, at least 80% of requirements get the same status as the hand labels, and zero "done" statuses lack a valid citation.
+- A team lead can open a spec and read its coverage in under a minute, with no manual DB work.
+- User research: conversations with 5 spec-driven teams logged before pricing is decided.
