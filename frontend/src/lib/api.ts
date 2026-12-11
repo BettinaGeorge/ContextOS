@@ -192,6 +192,14 @@ export interface CoverageRequirement {
   reason: string | null;
   evidence: CoverageEvidence[];
   task_claims: { task_id: string; done: boolean }[];
+  drift: CoverageDrift | null;
+}
+
+// specs/005: change since a requirement was verified.
+export interface CoverageDrift {
+  kind: "removed_from_spec" | "spec_changed" | "code_changed" | "code_unknown";
+  detail: string;
+  changed: { artifact_id: string; title: string; source_url: string; removed: boolean }[];
 }
 
 export interface CoverageRun {
@@ -206,6 +214,8 @@ export interface CoverageRun {
   counts: Record<Exclude<CoverageStatus, "pending">, number>;
   vector_search: boolean;
   requirements: CoverageRequirement[];
+  drifted: number;
+  new_in_spec: { key: string; text: string; line: number }[];
 }
 
 export interface CoverageSpec {

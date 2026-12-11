@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 import groq
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.coverage.drift import DELETED, Drift, new_in_spec, requirement_drift
 from src.coverage.links import (
     Link,
     Record,
@@ -118,6 +119,8 @@ def _evidence_item(a: Artifact, origin: str, why: str) -> dict:
         "artifact_type": str(a.artifact_type),
         "origin": origin,
         "why": why,
+        # What the cited content was when this run started (specs/005 FR-001).
+        "checksum": a.checksum,
     }
 
 
@@ -176,6 +179,28 @@ class CoverageService:
         if run is None:
             return None
         return run, await self._coverage.requirements(workspace_id, run_id)
+
+    async def drift(
+        self, workspace_id: uuid.UUID, rows: list[RequirementCoverage], spec_ref: str
+    ) -> tuple[dict[str, Drift | None], list[Requirement]]:
+        """specs/005: compare a run with the workspace as it is now. No model calls."""
+        try:
+            current = parse_requirements((await self._load(workspace_id, spec_ref)).text)
+        except SpecNotFoundError:
+            current = []
+        current_text = {r.key: r.text for r in current}
+        cited_ids = {e["artifact_id"] for r in rows for e in r.evidence if e.get("cited")}
+        checksums: dict[str, object] = {}
+        for artifact_id in cited_ids:
+            artifact = await self._artifacts.get_by_id(workspace_id, uuid.UUID(artifact_id))
+            checksums[artifact_id] = DELETED if artifact is None else artifact.checksum
+        per_key = {
+            r.req_key: requirement_drift(
+                r.status, r.text, current_text.get(r.req_key), r.evidence, checksums
+            )
+            for r in rows
+        }
+        return per_key, new_in_spec({r.req_key for r in rows}, current)
 
     async def work(
         self,
