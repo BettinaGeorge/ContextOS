@@ -11,9 +11,9 @@ ContextOS connects the tools a software team already uses — starting with GitH
 Full requirements live in `docs/prd.md` — do not duplicate them here; read that file before implementing anything. Summary only:
 
 - One user, one workspace, one GitHub repo, one Notion source
-- One workflow: **"Trace a spec/doc to code"**
-- Deterministic relationship linking only (explicit IDs/links) — no model-inferred relationships yet
-- Every answer must cite sources and explicitly abstain when evidence is insufficient
+- Two workflows: **"Trace a spec/doc to code"** (Ask) and the **spec coverage map** (`specs/004`, PRD §11), plus drift (`specs/005`) and a PR comment Action (`specs/006`)
+- Deterministic links first; model-inferred evidence is allowed only in the coverage map and is always labeled "inferred"
+- Every answer and every done/partial coverage status must cite sources, and abstain (or say "needs a human") when evidence is insufficient
 
 `docs/prd.md` §1 has the locked product decisions (audience, connectors, repo scope, persona, timeline) and the reasoning behind each — check there before assuming a decision hasn't been made yet.
 
@@ -24,11 +24,11 @@ Do not build, even if it seems easy or "while I'm in there":
 - Any connector beyond GitHub + Notion (Jira is next, not now — see `docs/roadmap.md`)
 - Multi-repo or multi-Notion-source support
 - The other three workflows (understand a feature, fix a bug, explore architecture)
-- Model-inferred relationships / confidence scoring
+- Model-inferred relationships stored in the `relationships` table / confidence scoring (coverage results keep their own labeled evidence, ADR-010)
 - Graph database or graph traversal
 - Incremental sync / webhooks
 - Team invites or multi-user collaboration UI
-- A formal eval harness (manual spot-checks only, for now)
+- A general eval harness (the coverage map has a small labeled set and `backend/scripts/coverage_eval.py`; Phase 3 grows it)
 - A background job queue (ingestion runs as request-driven steps on Vercel — ADR-009)
 
 Full non-goals list: `docs/prd.md` §9.
