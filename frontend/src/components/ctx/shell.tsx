@@ -85,6 +85,7 @@ export function ThemeToggle() {
 const NAV = [
   { href: "/", label: "Home" },
   { href: "/ask", label: "Ask" },
+  { href: "/coverage", label: "Coverage" },
   { href: "/connect", label: "Sources" },
   { href: "/status", label: "Ingestion" },
 ];
