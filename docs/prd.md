@@ -146,9 +146,9 @@ Carried over from the handoff (§21), still valid:
 - Deterministic matches are shown as confirmed; AI-judged matches are labeled "inferred" (principle II).
 - Spec text and code are untrusted content, escaped before reaching the model (principle III).
 
-**Roadmap gate exception.** `docs/roadmap.md` says no new workflows before Phase 3 (reliability) is done. This decision pulls the coverage map forward from Phase 7 anyway, because the pitch depends on it. To keep the spirit of the gate, spec 004 must ship with a small labeled eval set: the requirements of this repo's own specs 001–003, hand-marked done / partial / missing, and the coverage map's accuracy against them recorded in that spec's validation file. That eval set is also the first real piece of the Phase 3 harness.
+**Roadmap gate exception.** `docs/roadmap.md` says no new workflows before Phase 3 (reliability) is done. This decision pulls the coverage map forward from Phase 7 anyway, because it is the product's differentiator and the reason to choose ContextOS over the tools in §11's "Why". To keep the spirit of the gate, spec 004 must ship with a small labeled eval set: the requirements of this repo's own specs 001–003, hand-marked done / partial / missing, and the coverage map's accuracy against them recorded in that spec's validation file. That eval set is also the first real piece of the Phase 3 harness.
 
 **Success criteria for v2:**
 - On this repo's specs 001–003, at least 80% of requirements get the same status as the hand labels, and zero "done" statuses lack a valid citation.
 - A team lead can open a spec and read its coverage in under a minute, with no manual DB work.
-- 5 interviews with spec-driven teams logged before pricing is decided.
+- User research: conversations with 5 spec-driven teams logged before pricing is decided.
