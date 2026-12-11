@@ -2,15 +2,16 @@
 
 Read this first, then `CLAUDE.md`, `docs/prd.md` and `.specify/memory/constitution.md`. Last updated 2026-12-09.
 
-## Who you're working with
+## How we work: pair programming
 
-Bettina George, the owner and only developer. This project is part of her learning and her job search, so:
+ContextOS is built by Bettina George ([@BettinaGeorge](https://github.com/BettinaGeorge)) pairing with Claude Code. Claude **drives**: writes the code, runs the tests, commits, pushes and opens PRs. Bettina **navigates**: sets direction, makes the product and architecture decisions, reviews every PR and merges.
 
-- **Teach as you build.** Explain the concept behind each change in plain words, so she can defend every decision in an interview.
-- **Do the work, don't hand it back.** Run commands, commit and push yourself. Hand her only what needs her: passwords, API keys, OAuth consent, approvals.
+- **Explain as you drive.** Say what you're about to change and why, so the navigator can steer before the code exists, not after.
+- **Do the work, don't hand it back.** Run commands, commit and push yourself. Hand over only what needs the owner: passwords, API keys, OAuth consent, approvals, merges.
 - **Keep replies short** and end them with a short list of open items.
 - **Keep PRs small:** one feature per PR, aiming for under ~400 lines. PR #5 was 80 files and is the counter-example.
-- **Write review replies in her voice**, as drafts she posts herself. Don't post comments as her.
+- **PR descriptions are for any reader of the repo:** summary, changes, design notes, testing, risks. Discussion between the pair stays in the session, not on GitHub.
+- **Write review replies in Bettina's voice**, as drafts she posts herself. Don't post comments as her.
 
 ## Current state
 
