@@ -1,0 +1,21 @@
+name: Docs freshness
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Unit tests for the docs tools
+        run: python3 -m unittest scripts/docs/test_docs_tools.py
+      - name: HANDOFF facts block is current
+        run: python3 scripts/docs/handoff_facts.py --check
+      - name: New specs and ADRs reach the master spec
+        run: python3 scripts/docs/scope_guard.py "origin/${{ github.base_ref }}"
