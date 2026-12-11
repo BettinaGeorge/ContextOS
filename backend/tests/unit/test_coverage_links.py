@@ -47,6 +47,16 @@ def test_spec_number_must_be_a_standalone_token():
     assert commit_links(REQ, "003", set(), records) == []
 
 
+def test_spec_number_inside_a_range_does_not_count():
+    records = [
+        commit("c1", "Labels for specs 001–003, see FR-007"),
+        commit("c2", "Specs 001 - 003 FR-007"),
+        commit("c3", "003: validation notes for FR-007"),
+    ]
+    assert [link.artifact_id for link in commit_links(REQ, "001", set(), records)] == []
+    assert [link.artifact_id for link in commit_links(REQ, "003", set(), records)] == ["c3"]
+
+
 def test_pull_requests_count_files_do_not():
     records = [
         Record("p1", "pull_request", None, "Reliability (003)", "Implements FR-007"),
