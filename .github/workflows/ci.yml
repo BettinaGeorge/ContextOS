@@ -1,0 +1,99 @@
+name: CI
+
+# Runs on every pull request. `edited` is included so a stacked PR re-runs when its base
+# is retargeted to main after the PR below it merges; the job-level `if` skips title and
+# description edits.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: contextos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    # Dummy values only: tests mock Groq, Voyage and Supabase, and sign their own JWTs.
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/contextos_test
+      MIGRATION_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/contextos_migration_test
+      SUPABASE_URL: http://localhost:54321
+      SUPABASE_ANON_KEY: ci-dummy-anon-key
+      SUPABASE_JWT_SECRET: ci-dummy-jwt-secret-that-is-at-least-32-bytes
+      GROQ_API_KEY: ci-dummy-groq-key
+      VOYAGE_API_KEY: ci-dummy-voyage-key
+      TOKEN_ENCRYPTION_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+      - name: Ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: One Alembic head
+        run: |
+          heads=$(uv run alembic heads | wc -l)
+          uv run alembic heads
+          test "$heads" -eq 1
+      - name: Migrate
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE contextos_migration_test"
+          uv run alembic upgrade head
+      - name: Pytest (unit, contract, integration; skips fail the job)
+        run: |
+          uv run pytest -q -rs -p no:cacheprovider | tee pytest.log
+          ! grep -Eq "[0-9]+ skipped" pytest.log
+
+  frontend:
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon-key
+      NEXT_PUBLIC_API_BASE_URL: /api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
