@@ -29,9 +29,9 @@ Each task names the requirement keys it serves and the files it touches, so the 
 
 ## Phase 4 — UI (PR: coverage page)
 
-- [ ] T015 [US1] [US2] Coverage client in `frontend/src/lib/api.ts` (FR-010, FR-012)
-- [ ] T016 [US1] [US2] Coverage page: spec picker, progress, status chips, evidence with origin labels, task claims (FR-010, FR-014) in `frontend/src/app/coverage/page.tsx`
-- [ ] T017 [US1] Page test in `frontend/src/app/coverage/__tests__/page.test.tsx` and nav link in `frontend/src/components/ctx/shell.tsx`
+- [x] T015 [US1] [US2] Coverage client in `frontend/src/lib/api.ts` (FR-010, FR-012)
+- [x] T016 [US1] [US2] Coverage page: spec picker, progress, status chips, evidence with origin labels, task claims (FR-010, FR-014) in `frontend/src/app/coverage/page.tsx`
+- [x] T017 [US1] Page test in `frontend/src/app/coverage/__tests__/page.test.tsx` and nav link in `frontend/src/components/ctx/shell.tsx`
 
 ## Phase 5 — Eval (PR: coverage eval)
 
