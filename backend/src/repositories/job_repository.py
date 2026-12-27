@@ -28,24 +28,25 @@ class JobRepository:
     ) -> tuple[Job, bool]:
         """Creates a job unless the connector already has a queued or running one, in which
         case that job is returned. The second value says whether a job was created."""
-        await self._mark_abandoned(connector_id)
+        await self._mark_abandoned(workspace_id, connector_id)
         job = Job(workspace_id=workspace_id, connector_id=connector_id, job_type=job_type)
         self._session.add(job)
         try:
             await self._session.commit()
         except IntegrityError:
             await self._session.rollback()
-            existing = await self._active_job(connector_id)
+            existing = await self._active_job(workspace_id, connector_id)
             if existing is None:
                 raise
             return existing, False
         await self._session.refresh(job)
         return job, True
 
-    async def _active_job(self, connector_id: uuid.UUID) -> Job | None:
+    async def _active_job(self, workspace_id: uuid.UUID, connector_id: uuid.UUID) -> Job | None:
         result = await self._session.execute(
             select(Job)
             .where(
+                Job.workspace_id == workspace_id,
                 Job.connector_id == connector_id,
                 Job.status.in_([JobStatus.queued, JobStatus.running]),
             )
@@ -53,11 +54,12 @@ class JobRepository:
         )
         return result.scalar_one_or_none()
 
-    async def _mark_abandoned(self, connector_id: uuid.UUID) -> None:
+    async def _mark_abandoned(self, workspace_id: uuid.UUID, connector_id: uuid.UUID) -> None:
         now = datetime.now(UTC)
         await self._session.execute(
             update(Job)
             .where(
+                Job.workspace_id == workspace_id,
                 Job.connector_id == connector_id,
                 Job.status == JobStatus.running,
                 Job.started_at < now - STALE_RUNNING_AFTER,

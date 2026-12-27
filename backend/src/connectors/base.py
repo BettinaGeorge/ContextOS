@@ -27,6 +27,10 @@ class ConnectorHealth:
     detail: str | None = None
 
 
+class ConnectorNotFoundError(ValueError):
+    """The job's connector no longer exists (deleted or never in this workspace)."""
+
+
 class ConnectorAuthError(Exception):
     """Raised specifically when authenticate() fails because the credential
     itself is invalid/expired/revoked (e.g. GitHub 401/403, Notion

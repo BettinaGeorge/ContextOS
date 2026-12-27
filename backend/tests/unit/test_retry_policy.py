@@ -3,7 +3,7 @@ failures are not worth retrying."""
 
 import httpx
 
-from src.connectors.base import ConnectorAuthError
+from src.connectors.base import ConnectorAuthError, ConnectorNotFoundError
 from src.core.job_worker import BACKOFF_SECONDS, MAX_ATTEMPTS, is_permanent_failure
 
 
@@ -28,7 +28,8 @@ def test_credential_rejection_is_permanent():
 
 
 def test_value_error_is_permanent():
-    assert is_permanent_failure(ValueError("connector missing")) is True
+    assert is_permanent_failure(ConnectorNotFoundError("connector missing")) is True
+    assert is_permanent_failure(ValueError("library hiccup")) is False
 
 
 def test_other_errors_are_transient():

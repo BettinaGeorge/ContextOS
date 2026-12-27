@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.connectors.base import ConnectorAuthError
+from src.connectors.base import ConnectorAuthError, ConnectorNotFoundError
 from src.core.db import async_session_factory
 from src.models.job import Job, JobType
 from src.repositories.job_repository import JobRepository
@@ -20,8 +20,8 @@ MAX_ATTEMPTS = len(BACKOFF_SECONDS) + 1
 
 def is_permanent_failure(exc: Exception) -> bool:
     """A rejected credential or a missing connector will not fix itself, so retrying only
-    delays the real error."""
-    return isinstance(exc, (ConnectorAuthError, ValueError))
+    delays the real error. Other ValueErrors (e.g. from a library) stay retryable."""
+    return isinstance(exc, (ConnectorAuthError, ConnectorNotFoundError))
 
 
 # research.md §1: an in-process asyncio poller, not a separate worker

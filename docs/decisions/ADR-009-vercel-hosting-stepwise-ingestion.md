@@ -32,3 +32,7 @@ Vercel Hobby is free with no card, and Vercel Services deploy the Next.js fronte
 - The fetch step stages rows through the same idempotent path as the worker (ADR-005): pieces are matched by identity and checksum, upserted in place, and new or changed pieces are stored without an embedding. Unchanged pieces keep theirs, so a re-sync with no changes makes no Voyage calls.
 - A failed step follows ADR-007's retry policy: permanent errors fail at once; otherwise the job is requeued with backoff, and `/ingest/work` reports it as waiting until `next_attempt_at`. The fetch-timeout recovery uses the same attempt limit.
 - ADR-007's 60-minute abandoned-job sweep runs only when a new sync is triggered. A step-wise job whose embedding phase runs longer than that and is re-triggered would be swept; that is harmless because staging is idempotent.
+
+## Migration ordering note (2026-12-09)
+
+Supabase was first migrated with `7c1e2a9b4d10` directly after `4500f22c8686`. Merging spec 003 inserted `a7d3c91e5b20` between them, so `alembic upgrade head` would have treated the database as current and skipped it. The database was still empty, so it was rebuilt from the full chain. Before reordering or inserting migrations, check every database that already ran the old order.
