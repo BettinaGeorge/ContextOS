@@ -1,0 +1,28 @@
+name: Spec coverage comment
+
+# specs/006: comments how a PR changes traced spec requirements. No secrets beyond the
+# default token, no model calls, no dependency install (standard library only).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Comment traced-requirement changes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python backend/scripts/coverage_delta.py --base "$BASE_SHA" --head "$HEAD_SHA" --post

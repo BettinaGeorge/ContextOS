@@ -40,6 +40,16 @@ def base_path(source_artifact_id: str) -> str:
     return source_artifact_id.split("#chunk", 1)[0]
 
 
+# Files that state intent (specs, decisions, READMEs, handoff notes), not implementation. A
+# requirement can't be proven built by a document that describes it (specs/004 FR-005).
+INTENT_FOLDERS = ("specs/", ".specify/", "docs/")
+PROSE_EXTENSIONS = (".md", ".mdx", ".txt", ".rst")
+
+
+def is_intent_path(path: str) -> bool:
+    return path.startswith(INTENT_FOLDERS) or path.lower().endswith(PROSE_EXTENSIONS)
+
+
 def in_folder(path: str | None, folder: str | None) -> bool:
     return bool(path and folder and path.startswith(folder))
 
