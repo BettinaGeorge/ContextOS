@@ -1,2 +1,6 @@
-def test_deliberately_broken_to_prove_ci_fails():
-    assert 1 + 1 == 3
+import pytest
+
+
+@pytest.mark.skip(reason="scratch: a skipped test must fail CI")
+def test_skipped_to_prove_ci_rejects_skips():
+    pass
