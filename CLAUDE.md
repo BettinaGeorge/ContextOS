@@ -51,12 +51,12 @@ Full non-goals list: `docs/prd.md` §9.
 │       ├── spec.md
 │       ├── plan.md
 │       └── tasks.md
-├── backend/        (FastAPI — created when Phase 1 implementation starts)
-├── frontend/        (Next.js — created when Phase 1 implementation starts)
-└── tests/
+├── backend/        FastAPI app: src/{api,connectors,core,llm,models,repositories,services}, alembic/, tests/, scripts/
+├── frontend/       Next.js App Router app: src/app/<page>/, src/components/, src/lib/
+└── vercel.json     one Vercel project serving both (ADR-009)
 ```
 
-`backend/` and `frontend/` don't exist yet — this repo currently holds only product/spec docs. Create them per the implementation plan in the first spec under `specs/`, not ad hoc.
+Backend tests live in `backend/tests/{unit,integration,contract}`; frontend tests sit next to each page in `__tests__/`. New structure follows the plan of the spec that needs it, not ad hoc.
 
 ## Coding and testing conventions
 
@@ -113,6 +113,8 @@ Mapped to Spec Kit commands: `/speckit-clarify` (if needed) → `/speckit-specif
 
 ### Frontend (`frontend/`, run via `pnpm`)
 
+If `pnpm` isn't installed, `npx -y pnpm@10 <command>` works without a global install.
+
 - Install: `pnpm install`
 - Run dev server: `pnpm dev`
 - Lint/format: `pnpm lint` / `pnpm format`
@@ -121,7 +123,7 @@ Mapped to Spec Kit commands: `/speckit-clarify` (if needed) → `/speckit-specif
 
 ### Local scratch database
 
-Tests and local dev run against a throwaway Postgres 17 + pgvector instance, not the real Supabase project (`backend/.env`, gitignored, documents this). To stand it up from scratch:
+Tests and local dev run against a throwaway Postgres 17 + pgvector instance, not the real Supabase project (`backend/.env`, gitignored, documents this). The database must be at the Alembic head of the branch you're on: a database migrated from another branch fails tests with errors that look unrelated (for example a check constraint on `connectors`). The safest fix is a fresh database per branch, pointed to with `DATABASE_URL`. To stand it up from scratch:
 
 ```
 brew services start postgresql@17   # configured to listen on port 5433, not the default 5432
