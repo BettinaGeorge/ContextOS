@@ -109,3 +109,12 @@ def test_rebuilt_line_numbers_match_the_source_file():
     lines[5] = "- **FR-001**: System MUST work."
     pieces = [("u#L1-L4", "\n".join(lines[0:4])), ("u#L3-L7", "\n".join(lines[2:7]))]
     assert parse_requirements(rebuild_text(pieces))[0].line == 6
+
+
+def test_a_key_quoted_in_prose_is_not_the_requirement():
+    text = (
+        "1. **Given** a spec with lines `**FR-001**` … `**FR-005**`, **When** it runs\n"
+        "- **FR-001**: System MUST list specs.\n"
+    )
+    reqs = parse_requirements(text)
+    assert [(r.key, r.line, r.text) for r in reqs] == [("FR-001", 2, "System MUST list specs.")]

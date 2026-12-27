@@ -36,11 +36,14 @@ from src.services.retrieval_svc import reciprocal_rank_fusion
 
 NOTION_PREFIX = "notion:"
 MAX_EXPLICIT = 6
-MAX_INFERRED = 4
-RETRIEVAL_DEPTH = 12
-# Folders that state intent (specs, decisions, the PRD), not implementation. A requirement
-# can't be proven built by a document that describes it (specs/004 FR-005).
+MAX_INFERRED = 5
+# Deep enough that real code survives once intent documents are filtered out: on this
+# repository a depth of 12 often left nothing (found in the first real run).
+RETRIEVAL_DEPTH = 40
+# Files that state intent (specs, decisions, READMEs, handoff notes), not implementation. A
+# requirement can't be proven built by a document that describes it (specs/004 FR-005).
 INTENT_FOLDERS = ("specs/", ".specify/", "docs/")
+PROSE_EXTENSIONS = (".md", ".mdx", ".txt", ".rst")
 # Vercel Hobby cuts a function at 300s (ADR-009); stop starting new judgments after this.
 WORK_BUDGET_SECONDS = 150.0
 # Keeps one judgment well inside Groq's free-tier tokens-per-minute (plan.md, Risks).
@@ -49,6 +52,8 @@ EVIDENCE_CHARS = 1200
 STATUS_RE = re.compile(r"STATUS:\s*(done|partial|missing|needs_human)\b", re.IGNORECASE)
 REASON_RE = re.compile(r"REASON:\s*(.+)", re.IGNORECASE | re.DOTALL)
 CITE_RE = re.compile(r"\[cite:([^\]]+)\]")
+# The model sometimes names an item as (artifact_id="...") in prose; that is noise to a reader.
+STRAY_ID_RE = re.compile(r'\s*\(?artifact_id="[^"]*"\)?')
 # Provider hiccups that a later step should simply retry (FR-011).
 TRANSIENT_ERRORS = (groq.RateLimitError, groq.APIConnectionError, groq.InternalServerError)
 
@@ -97,9 +102,12 @@ def _record(a: Artifact) -> Record:
 
 
 def _is_intent_doc(a: Artifact) -> bool:
-    return a.artifact_type == ArtifactType.source_file and base_path(
-        a.source_artifact_id
-    ).startswith(INTENT_FOLDERS)
+    if a.artifact_type == ArtifactType.document:
+        return True
+    if a.artifact_type != ArtifactType.source_file:
+        return False
+    path = base_path(a.source_artifact_id)
+    return path.startswith(INTENT_FOLDERS) or path.lower().endswith(PROSE_EXTENSIONS)
 
 
 def _evidence_item(a: Artifact, origin: str, why: str) -> dict:
@@ -130,7 +138,9 @@ def parse_judgment(reply: str, shown_ids: set[str]) -> Judgment:
     reason_match = REASON_RE.search(reply)
     raw_reason = reason_match.group(1) if reason_match else ""
     cited = [i for i in dict.fromkeys(CITE_RE.findall(raw_reason)) if i in shown_ids]
-    reason = " ".join(CITE_RE.sub("", raw_reason).split()) or "No reason given."
+    reason = (
+        " ".join(STRAY_ID_RE.sub("", CITE_RE.sub("", raw_reason)).split()) or "No reason given."
+    )
     if status in (CoverageStatus.done, CoverageStatus.partial) and not cited:
         return Judgment(CoverageStatus.needs_human, UNCITED_REASON, [])
     return Judgment(status, reason, cited)

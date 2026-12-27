@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from src.coverage.requirements import Requirement, Task, expand_task_ids
 
 _WORD_RE = re.compile(r"[a-z0-9]+")
+# Text just before the second number of a range: "001–" or "001 - " (also "FR-" keys).
+_RANGE_END_RE = re.compile(r"[\w][-–]$|\d\s*[-–]\s*$")
 # Words that appear in nearly every requirement and say nothing about which code matches.
 _STOP = {
     "system", "must", "shall", "should", "the", "and", "for", "with", "that", "this", "not",
@@ -48,7 +50,14 @@ def tasks_for(requirement: Requirement, tasks: list[Task]) -> list[Task]:
 
 
 def _mentions_spec(text: str, spec_number: str) -> bool:
-    return re.search(rf"(?<![\w.-]){re.escape(spec_number)}(?![\w.])", text) is not None
+    """ "(003 US3, T031)" and "003: docs" name spec 003; "v1.003", "#10035" and a range like
+    "specs 001–003" do not. Ranges were a real false positive: a PR saying "specs 001–003"
+    got linked to every FR-001 to FR-004 of spec 001."""
+    pattern = rf"(?<![\w.]){re.escape(spec_number)}(?![\w.])(?!\s*[-–]\s*\d)"
+    for match in re.finditer(pattern, text):
+        if not _RANGE_END_RE.search(text[: match.start()]):
+            return True
+    return False
 
 
 def _mentions_key(text: str, key: str) -> bool:

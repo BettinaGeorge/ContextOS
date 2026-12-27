@@ -65,6 +65,8 @@ async def workspace(db_session):
             gh(ws, ArtifactType.commit, "def456", "Unrelated FR-001 cleanup", "no spec number"),
             gh(ws, ArtifactType.source_file, "docs/prd.md", "prd.md",
                "retry failed ingestion jobs with backoff FR-001 003"),
+            gh(ws, ArtifactType.source_file, "README.md", "README.md",
+               "ContextOS will retry failed ingestion jobs with backoff"),
         ]
     )  # fmt: skip
     await db_session.commit()
@@ -94,7 +96,12 @@ async def test_start_run_links_explicit_then_inferred(db_session, workspace):
     assert fr1.task_claims == [{"task_id": "T010", "done": True}]
 
     titles = [e["title"] for r in rows for e in r.evidence]
-    assert "prd.md" not in titles and "tasks.md" not in titles and SPEC_PATH not in titles
+    assert (
+        "prd.md" not in titles
+        and "README.md" not in titles
+        and "tasks.md" not in titles
+        and SPEC_PATH not in titles
+    )
     assert "Unrelated FR-001 cleanup" not in explicit
     assert all(e["origin"] in ("explicit", "inferred") for r in rows for e in r.evidence)
 

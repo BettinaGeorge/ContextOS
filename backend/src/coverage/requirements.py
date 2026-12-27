@@ -8,7 +8,9 @@ from dataclasses import dataclass, field
 
 # "- **FR-001**: System MUST ..." (Spec Kit) or "FR-001: ..." at line start (plain text, such
 # as a Notion page). The key is upper-case letters, a dash and digits.
-_KEYED_BOLD_RE = re.compile(r"\*\*((?:FR|REQ)-\d+)\*\*\s*:?\s*(.*)")
+# Anchored at line start: prose that quotes a key ("lines `**FR-001**` … `**FR-005**`") must
+# not become the requirement (found running the PR comment on this repo's spec 004).
+_KEYED_BOLD_RE = re.compile(r"^\s*(?:[-*]\s+)?\*\*((?:FR|REQ)-\d+)\*\*\s*:?\s*(.*)")
 _KEYED_PLAIN_RE = re.compile(r"^\s*(?:[-*]\s+)?((?:FR|REQ)-\d+)\s*:\s*(.+)")
 _BULLET_RE = re.compile(r"^\s*(?:[-*]|\d+\.)\s+(.*)")
 _MODAL_RE = re.compile(r"\b(MUST|SHALL)\b")
@@ -52,7 +54,7 @@ def parse_requirements(text: str) -> list[Requirement]:
     lines = text.splitlines()
     keyed: dict[str, Requirement] = {}
     for number, line in enumerate(lines, start=1):
-        match = _KEYED_BOLD_RE.search(line) or _KEYED_PLAIN_RE.match(line)
+        match = _KEYED_BOLD_RE.match(line) or _KEYED_PLAIN_RE.match(line)
         if match is None:
             continue
         key, body = match.group(1), match.group(2)
