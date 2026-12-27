@@ -31,6 +31,16 @@ Scope defined in `docs/prd.md` §4. Target: Friday, 2026-07-24.
 - ~~Basic ingestion error handling and retry behavior~~ **Done** in `specs/003-reliability-hardening/` (bounded retries with backoff, safe job claiming, one active job per connector)
 - Real deployment (not local-only) — done early: frontend + backend on Vercel Hobby, Supabase Postgres (ADR-009)
 
+## Phase 2.5 — Spec coverage map (pulled forward from Phase 7, decided 2026-12-09)
+
+See `docs/prd.md` §11 for the decision, the gate exception and success criteria.
+
+- [ ] 004 — Spec coverage map v1 (repo markdown specs, then Notion), with a labeled eval set on specs 001–003
+- [ ] 005 — Drift detection
+- [ ] 006 — Coverage delta comment on PRs (GitHub Action)
+
+**Exit criteria:** PRD §11 success criteria are met.
+
 ## Phase 3 — Reliability pass
 
 Per the handoff's principle that reliability is a product requirement, not a later polish step:
@@ -64,8 +74,8 @@ Using the now-hardened retrieval stack:
 
 ## Phase 7 — Proactive intelligence
 
-- Stale documentation detection
-- Unimplemented-requirement detection
+- Stale documentation detection (*partly pulled forward to Phase 2.5 as drift detection*)
+- Unimplemented-requirement detection (*pulled forward to Phase 2.5 as the coverage map*)
 - Change-impact summaries
 - Onboarding-path generation
 
