@@ -31,7 +31,7 @@ Relevant background:
 
 The project comes from a problem the builder has personally experienced: entering an unfamiliar technical environment and needing to understand how code, requirements, design decisions, tickets, documents, and team conversations fit together before making responsible changes.
 
-The product should feel authentic to that experience rather than like a project built solely to impress recruiters.
+The product should stay true to that experience: built for the engineer who needs context, not for a demo.
 
 ---
 
@@ -1112,17 +1112,3 @@ Use the following prompt after placing this file in the repository:
 > Your first task is product definition, not coding. Restate your understanding of the product, identify the highest-risk assumptions and missing decisions, and ask me the most important clarifying questions needed to finalize the MVP PRD. Then propose a narrow MVP, primary persona, first workflow, initial connector pair, measurable success criteria, and a phased implementation roadmap.  
 >
 > Do not generate application code yet. Do not silently choose technologies or expand scope. Every recommendation must explain the user problem it addresses and the trade-offs involved. All future work must follow: requirement → specification → acceptance criteria → architecture decision → implementation plan → tasks → code → tests → validation.
-
----
-
-## 29. Short Project Pitch
-
-ContextOS is an AI-native engineering context engine that connects code, tickets, designs, documentation, conversations, and operational data so software teams can understand how their systems work and why decisions were made. Instead of forcing engineers to search across disconnected tools, ContextOS reconstructs the relationships among requirements, designs, discussions, pull requests, commits, and source code, then delivers task-specific, evidence-backed context for onboarding, feature development, debugging, code review, and incident investigation.
-
----
-
-## 30. Core Story for Interviews
-
-The project originated from repeatedly entering unfamiliar technical environments and realizing that writing code was not initially the hardest part. The harder problem was building enough context to make responsible changes. Product decisions lived in one tool, requirements in another, implementation details in code, and historical reasoning in conversations. Existing AI coding tools could generate solutions before the user understood whether those solutions belonged in the system.
-
-ContextOS explores a different role for AI: helping engineers build an accurate, evidence-backed mental model of a system before they act.
