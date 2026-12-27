@@ -151,3 +151,21 @@ def test_source_file_identity_is_its_path_and_distinct_for_identical_blobs(conne
     assert first.source_artifact_id == "src/a.py"
     assert second.source_artifact_id == "src/b.py"
     assert first.source_artifact_id != second.source_artifact_id
+
+
+def test_select_blobs_keeps_spec_kit_files_under_the_cap(monkeypatch):
+    from src.connectors import github_connector
+
+    monkeypatch.setattr(github_connector, "MAX_FILES", 3)
+    tree = [
+        {"type": "blob", "path": ".claude/skills/x.md"},
+        {"type": "blob", "path": "backend/a.py"},
+        {"type": "blob", "path": "backend/b.py"},
+        {"type": "blob", "path": "logo.png"},
+        {"type": "tree", "path": "specs"},
+        {"type": "blob", "path": "specs/003-x/plan.md"},
+        {"type": "blob", "path": "specs/003-x/spec.md"},
+        {"type": "blob", "path": "specs/003-x/tasks.md"},
+    ]
+    paths = [b["path"] for b in github_connector.select_blobs(tree)]
+    assert paths == ["specs/003-x/spec.md", "specs/003-x/tasks.md", "backend/a.py"]
