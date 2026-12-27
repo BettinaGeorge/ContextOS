@@ -5,7 +5,7 @@ class _FakeCompletions:
     def __init__(self):
         self.last_messages: list[dict] = []
 
-    def create(self, model, max_tokens, messages):
+    def create(self, model, max_tokens, messages, **_options):
         self.last_messages = messages
 
         class _Choice:
