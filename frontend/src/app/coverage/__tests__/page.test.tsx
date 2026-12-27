@@ -37,9 +37,11 @@ function run(overrides: Partial<api.CoverageRun>): api.CoverageRun {
     judged: 0,
     counts: { done: 0, partial: 0, missing: 0, needs_human: 0 },
     vector_search: true,
+    drifted: 0,
+    new_in_spec: [],
     requirements: [
-      { key: "FR-001", text: "Retry with backoff", line: 3, status: "pending", reason: null, evidence: [], task_claims: [] },
-      { key: "FR-002", text: "Export CSV", line: 4, status: "pending", reason: null, evidence: [], task_claims: [] },
+      { key: "FR-001", text: "Retry with backoff", line: 3, status: "pending", reason: null, evidence: [], task_claims: [], drift: null },
+      { key: "FR-002", text: "Export CSV", line: 4, status: "pending", reason: null, evidence: [], task_claims: [], drift: null },
     ],
     ...overrides,
   };
@@ -73,8 +75,9 @@ describe("CoveragePage", () => {
               { artifact_id: "b", title: "src/util.py", source_url: "https://x/util.py", artifact_type: "source_file", origin: "inferred", why: "similar wording (search match)", cited: false },
             ],
             task_claims: [{ task_id: "T010", done: true }],
+            drift: null,
           },
-          { key: "FR-002", text: "Export CSV", line: 4, status: "missing", reason: "No implementing evidence was found in the connected sources.", evidence: [], task_claims: [] },
+          { key: "FR-002", text: "Export CSV", line: 4, status: "missing", reason: "No implementing evidence was found in the connected sources.", evidence: [], task_claims: [], drift: null },
         ],
       }),
     );
@@ -104,6 +107,35 @@ describe("CoveragePage", () => {
 
     await waitFor(() => expect(screen.getByTestId("coverage-run")).toBeInTheDocument());
     expect(api.startCoverageRun).not.toHaveBeenCalled();
+  });
+
+  it("shows drift on a requirement and a re-run banner", async () => {
+    vi.mocked(api.listCoverageSpecs).mockResolvedValue([
+      { ...SPEC, latest_run: { run_id: "r1", status: "complete", created_at: "2026-12-10T00:00:00Z" } },
+    ]);
+    const base = run({ status: "complete", judged: 2 });
+    base.requirements[0] = {
+      ...base.requirements[0],
+      status: "done",
+      drift: {
+        kind: "code_changed",
+        detail: "1 cited item changed after this was verified.",
+        changed: [{ artifact_id: "a", title: "src/jobs.py", source_url: "https://x/jobs.py", removed: false }],
+      },
+    };
+    vi.mocked(api.getCoverageRun).mockResolvedValue({
+      ...base,
+      drifted: 1,
+      new_in_spec: [{ key: "FR-003", text: "Email a summary", line: 9 }],
+    });
+
+    render(<CoveragePage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open last run" }));
+
+    const fr1 = await screen.findByTestId("req-FR-001");
+    expect(fr1).toHaveTextContent("Code changed since verified");
+    expect(fr1).toHaveTextContent("src/jobs.py");
+    expect(screen.getByTestId("drift-banner")).toHaveTextContent("1 requirement changed since this run. 1 new in the spec (FR-003).");
   });
 
   it("explains an empty workspace", async () => {

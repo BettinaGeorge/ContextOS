@@ -35,6 +35,25 @@ class TaskClaimResponse(BaseModel):
     done: bool
 
 
+class ChangedResponse(BaseModel):
+    artifact_id: str
+    title: str
+    source_url: str
+    removed: bool
+
+
+class DriftResponse(BaseModel):
+    kind: str
+    detail: str
+    changed: list[ChangedResponse] = []
+
+
+class NewRequirementResponse(BaseModel):
+    key: str
+    text: str
+    line: int
+
+
 class RequirementResponse(BaseModel):
     key: str
     text: str
@@ -43,6 +62,7 @@ class RequirementResponse(BaseModel):
     reason: str | None
     evidence: list[EvidenceResponse]
     task_claims: list[TaskClaimResponse]
+    drift: DriftResponse | None = None
 
 
 class RunResponse(BaseModel):
@@ -57,6 +77,8 @@ class RunResponse(BaseModel):
     counts: dict[str, int]
     vector_search: bool
     requirements: list[RequirementResponse]
+    drifted: int = 0
+    new_in_spec: list[NewRequirementResponse] = []
 
 
 class RunSummary(BaseModel):
@@ -89,6 +111,30 @@ async def _workspace_id(db: AsyncSession, user: CurrentUser) -> UUID:
     return workspace.id
 
 
+async def _respond(
+    service: CoverageService,
+    workspace_id: UUID,
+    run: CoverageRun,
+    rows: list[RequirementCoverage],
+) -> RunResponse:
+    """Every run response carries drift against the workspace as it is now (specs/005)."""
+    drift, added = await service.drift(workspace_id, rows, run.spec_ref)
+    response = _to_run(run, rows)
+    for requirement in response.requirements:
+        found = drift.get(requirement.key)
+        if found is not None:
+            requirement.drift = DriftResponse(
+                kind=found.kind,
+                detail=found.detail,
+                changed=[ChangedResponse(**vars(c)) for c in found.changed],
+            )
+    response.drifted = sum(1 for r in response.requirements if r.drift is not None)
+    response.new_in_spec = [
+        NewRequirementResponse(key=r.key, text=r.text, line=r.line) for r in added
+    ]
+    return response
+
+
 def _to_run(run: CoverageRun, rows: list[RequirementCoverage]) -> RunResponse:
     counts = Counter(r.status for r in rows)
     return RunResponse(
@@ -109,7 +155,10 @@ def _to_run(run: CoverageRun, rows: list[RequirementCoverage]) -> RunResponse:
                 line=r.line,
                 status=r.status,
                 reason=r.reason,
-                evidence=[EvidenceResponse(**e) for e in r.evidence],
+                evidence=[
+                    EvidenceResponse(**{k: v for k, v in e.items() if k != "checksum"})
+                    for e in r.evidence
+                ],
                 task_claims=[TaskClaimResponse(**c) for c in r.task_claims],
             )
             for r in rows
@@ -161,7 +210,7 @@ async def start_run(
             status_code=422,
         ) from exc
     result = await service.get_run(workspace_id, run.id)
-    return _to_run(*result)
+    return await _respond(service, workspace_id, *result)
 
 
 @router.get("/runs/{run_id}", response_model=RunResponse)
@@ -171,10 +220,11 @@ async def get_run(
     db: AsyncSession = Depends(get_db),
     service: CoverageService = Depends(get_coverage_service),
 ) -> RunResponse:
-    result = await service.get_run(await _workspace_id(db, user), run_id)
+    workspace_id = await _workspace_id(db, user)
+    result = await service.get_run(workspace_id, run_id)
     if result is None:
         raise NotFoundError(error="run_not_found")
-    return _to_run(*result)
+    return await _respond(service, workspace_id, *result)
 
 
 @router.post("/runs/{run_id}/work", response_model=RunResponse)
@@ -184,8 +234,9 @@ async def work_run(
     db: AsyncSession = Depends(get_db),
     service: CoverageService = Depends(get_coverage_service),
 ) -> RunResponse:
+    workspace_id = await _workspace_id(db, user)
     try:
-        result = await service.work(await _workspace_id(db, user), run_id)
+        result = await service.work(workspace_id, run_id)
     except ModelUnavailableError as exc:
         raise DomainError(
             error="model_unavailable",
@@ -195,4 +246,4 @@ async def work_run(
         ) from exc
     if result is None:
         raise NotFoundError(error="run_not_found")
-    return _to_run(*result)
+    return await _respond(service, workspace_id, *result)
