@@ -29,6 +29,15 @@ Renamed `backend/src/llm/claude_client.py` → `groq_client.py`, `ClaudeClient` 
 - No multi-provider abstraction was introduced to make this swap easier — per Constitution Principle V (narrowest credible scope) and ADR-001's original reasoning, building one before a second provider was actually needed would have been premature. This migration confirms that call was fine: the actual code change was small (one file, a handful of call sites) specifically because `answer_svc` already depended on a narrow interface (`generate_grounded_answer(question, evidence) -> str`), not because a provider-abstraction layer existed.
 - Model choice (Llama 3.3 70B via Groq) is a real quality trade against Claude Sonnet — acceptable here because the task (grounded generation with a narrow, mechanically-checked citation format) doesn't require frontier-model reasoning, and because the safety property that matters most (never presenting an unvalidated citation) is enforced in `answer_svc`'s own code, not trusted to the model regardless of which one is used.
 
+## Addendum (2026-12-10): model retired, switched to gpt-oss-120b
+
+Groq no longer serves `llama-3.3-70b-versatile` or `llama-3.1-8b-instant`: every call returned `404 model_not_found`, so the live Ask page could not answer. The provider decision above is unchanged; only the model is.
+
+- **Default:** `openai/gpt-oss-120b` (open-weight, Apache 2.0, 131K context), called with `reasoning_effort="low"`. Fallback: `openai/gpt-oss-20b`. `qwen/qwen3.8-27b` also worked in testing.
+- **Checked against the real prompts:** both the answer prompt and the spec 004 coverage-judge prompt returned the exact `[cite:ID]` / `STATUS:` formats, each in under a second.
+- **Free-tier limits observed in response headers:** 8,000 tokens a minute and 1,000 requests a day. A grounded answer uses roughly 500–2,500 tokens.
+- **Lesson:** a hosted free model can disappear without notice. The live site has no check that would have caught this; a scheduled smoke test is listed as follow-up work.
+
 ## Alternatives considered
 
 - **Google Gemini free tier** — genuinely free, no card, and likely higher raw model quality than Groq's hosted open models. Rejected specifically because of its data-use terms: free-tier usage typically permits Google to use submitted content to improve their models, which directly conflicts with this project's own stated principle (handoff §17: "avoid training on customer data") — we'd be sending users' ingested repo/Notion content through exactly the kind of pipeline the project argues against. Worth reconsidering only if Groq's rate limits become a real blocker and no other option is available.
