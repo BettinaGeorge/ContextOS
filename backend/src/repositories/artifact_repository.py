@@ -252,3 +252,47 @@ class ArtifactRepository:
             .limit(limit)
         )
         return list(result.scalars().all())
+
+    async def list_file_pieces(self, workspace_id: uuid.UUID, paths: list[str]) -> list[Artifact]:
+        """Every stored piece of the given repository files: the whole file, or its
+        "<path>#chunk<n>" pieces (specs/004 FR-003)."""
+        if not paths:
+            return []
+        conditions = [Artifact.source_artifact_id == p for p in paths] + [
+            Artifact.source_artifact_id.startswith(f"{p}#chunk", autoescape=True) for p in paths
+        ]
+        result = await self._session.execute(
+            select(Artifact).where(
+                Artifact.workspace_id == workspace_id,
+                Artifact.artifact_type == ArtifactType.source_file,
+                or_(*conditions),
+            )
+        )
+        return list(result.scalars().all())
+
+    async def list_spec_file_paths(self, workspace_id: uuid.UUID) -> list[str]:
+        """Repository paths of files named spec.md (specs/004 FR-001)."""
+        result = await self._session.execute(
+            select(Artifact.source_artifact_id).where(
+                Artifact.workspace_id == workspace_id,
+                Artifact.artifact_type == ArtifactType.source_file,
+                or_(
+                    Artifact.source_artifact_id.endswith("spec.md"),
+                    Artifact.source_artifact_id.contains("spec.md#chunk"),
+                ),
+            )
+        )
+        paths = {sid.split("#chunk", 1)[0] for sid in result.scalars().all()}
+        return sorted(p for p in paths if p == "spec.md" or p.endswith("/spec.md"))
+
+    async def list_source_files_containing(
+        self, workspace_id: uuid.UUID, needle: str
+    ) -> list[Artifact]:
+        result = await self._session.execute(
+            select(Artifact).where(
+                Artifact.workspace_id == workspace_id,
+                Artifact.artifact_type == ArtifactType.source_file,
+                Artifact.content.contains(needle, autoescape=True),
+            )
+        )
+        return list(result.scalars().all())
