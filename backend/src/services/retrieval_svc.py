@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -5,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.llm.voyage_client import VoyageClient
 from src.models.artifact import Artifact
 from src.repositories.artifact_repository import ArtifactRepository
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_LIMIT = 10
 RRF_K = 60
@@ -37,7 +40,11 @@ class RetrievalService:
         self, workspace_id: uuid.UUID, query_text: str, limit: int = DEFAULT_LIMIT
     ) -> list[Artifact]:
         keyword_hits = await self._artifacts.search_fulltext(workspace_id, query_text, limit=limit)
-        query_embedding = self._voyage.embed_query(query_text)
+        try:
+            query_embedding = self._voyage.embed_query(query_text)
+        except Exception:  # noqa: BLE001 — a rejected key or outage must not take Ask down
+            logger.warning("query embedding failed; answering from keyword search only")
+            return keyword_hits
         vector_hits = await self._artifacts.search_by_embedding(
             workspace_id, query_embedding, limit=limit
         )
